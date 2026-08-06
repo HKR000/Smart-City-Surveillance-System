@@ -469,7 +469,6 @@ export default function App() {
             addAuditLog={addAuditLog}
           />
         )}
-}
         {activeTab === "home" && (
           <SmartHome onNavigate={handleTabChange} language={language} />
         )}
