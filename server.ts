@@ -1,0 +1,1607 @@
+import express from "express";
+import path from "path";
+import { createServer as createViteServer } from "vite";
+import { GoogleGenAI, Type } from "@google/genai";
+import dotenv from "dotenv";
+import {
+  CityState,
+  Incident,
+  RoadSegment,
+  Drone,
+  IoTSensor,
+  SignalIntersection,
+  EmergencyStation,
+  ForecastData,
+  Location,
+  IncidentType,
+  IncidentSeverity,
+  IncidentStatus,
+  ReportingSource,
+  CCTVCamera,
+} from "./src/types";
+
+dotenv.config();
+
+// Helper to calculate distance in meters (PostGIS-like Haversine formula)
+function getDistanceMeters(loc1: Location, loc2: Location): number {
+  const R = 6371e3; // metres
+  const phi1 = (loc1.lat * Math.PI) / 180;
+  const phi2 = (loc2.lat * Math.PI) / 180;
+  const deltaPhi = ((loc2.lat - loc1.lat) * Math.PI) / 180;
+  const deltaLambda = ((loc2.lng - loc1.lng) * Math.PI) / 180;
+
+  const a =
+    Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+    Math.cos(phi1) * Math.cos(phi2) *
+    Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+  return R * c; // in meters
+}
+
+// Lazy load Gemini API
+let aiClient: GoogleGenAI | null = null;
+function getGeminiClient(): GoogleGenAI | null {
+  if (!aiClient) {
+    const key = process.env.GEMINI_API_KEY;
+    if (!key) {
+      console.warn("GEMINI_API_KEY is not defined. Using simulated AI engine.");
+      return null;
+    }
+    aiClient = new GoogleGenAI({
+      apiKey: key,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+  }
+  return aiClient;
+}
+
+// Core City Database (Noida Sector 62 & NH-24 theme)
+const CENTER_LAT = 28.6273;
+const CENTER_LNG = 77.3725;
+
+const initialStations: EmergencyStation[] = [
+  {
+    id: "HOSP-1",
+    name: "Fortis Hospital Noida (Sec-62)",
+    type: "Hospital",
+    location: { lat: 28.6242, lng: 77.3792 },
+    availableVehicles: 8,
+    totalVehicles: 10,
+    status: "Operational",
+  },
+  {
+    id: "HOSP-2",
+    name: "Indogulf Hospital (Sec-62)",
+    type: "Hospital",
+    location: { lat: 28.6215, lng: 77.3695 },
+    availableVehicles: 3,
+    totalVehicles: 4,
+    status: "Operational",
+  },
+  {
+    id: "FIRE-1",
+    name: "Sector 62 Fire Station HQ",
+    type: "Fire Station",
+    location: { lat: 28.6315, lng: 77.3621 },
+    availableVehicles: 5,
+    totalVehicles: 6,
+    status: "Operational",
+  },
+  {
+    id: "POLICE-1",
+    name: "Noida Sector 62 Police Station",
+    type: "Police Station",
+    location: { lat: 28.6205, lng: 77.3685 },
+    availableVehicles: 12,
+    totalVehicles: 15,
+    status: "Operational",
+  },
+  {
+    id: "POLICE-2",
+    name: "Electronic City Police Post",
+    type: "Police Station",
+    location: { lat: 28.6272, lng: 77.3815 },
+    availableVehicles: 4,
+    totalVehicles: 5,
+    status: "Operational",
+  },
+];
+
+const initialRoads: RoadSegment[] = [
+  {
+    id: "ROAD-1",
+    name: "NH-24 (National Highway 9) Link",
+    coordinates: [
+      { lat: 28.6355, lng: 77.3480 },
+      { lat: 28.6325, lng: 77.3615 },
+      { lat: 28.6295, lng: 77.3745 },
+      { lat: 28.6268, lng: 77.3875 },
+    ],
+    speedLimit: 80,
+    currentSpeed: 74,
+    congestion: 18,
+  },
+  {
+    id: "ROAD-2",
+    name: "Sector 62 Spine Road",
+    coordinates: [
+      { lat: 28.6325, lng: 77.3615 },
+      { lat: 28.6245, lng: 77.3660 },
+      { lat: 28.6212, lng: 77.3621 },
+    ],
+    speedLimit: 50,
+    currentSpeed: 45,
+    congestion: 22,
+  },
+  {
+    id: "ROAD-3",
+    name: "Fortis Hospital Avenue",
+    coordinates: [
+      { lat: 28.6245, lng: 77.3660 },
+      { lat: 28.6242, lng: 77.3792 },
+    ],
+    speedLimit: 40,
+    currentSpeed: 35,
+    congestion: 15,
+  },
+  {
+    id: "ROAD-4",
+    name: "Sector 62 Metro Boulevard",
+    coordinates: [
+      { lat: 28.6212, lng: 77.3621 },
+      { lat: 28.6242, lng: 77.3792 },
+      { lat: 28.6274, lng: 77.3813 },
+    ],
+    speedLimit: 50,
+    currentSpeed: 32,
+    congestion: 48,
+  },
+  {
+    id: "ROAD-5",
+    name: "C-Block Industrial Loop",
+    coordinates: [
+      { lat: 28.6200, lng: 77.3750 },
+      { lat: 28.6235, lng: 77.3820 },
+      { lat: 28.6274, lng: 77.3813 },
+    ],
+    speedLimit: 45,
+    currentSpeed: 40,
+    congestion: 20,
+  },
+];
+
+const initialSensors: IoTSensor[] = [
+  {
+    id: "SENS-1",
+    name: "Model Town Underpass Hydrometer",
+    type: "WaterLevel",
+    location: { lat: 28.6335, lng: 77.3600 },
+    value: 0.12,
+    unit: "meters",
+    status: "Normal",
+    timestamp: new Date().toISOString(),
+  },
+  {
+    id: "SENS-2",
+    name: "Sec-62 Metro US-AQI Node",
+    type: "AirQuality",
+    location: { lat: 28.6212, lng: 77.3621 },
+    value: 158,
+    unit: "AQI US",
+    status: "Normal",
+    timestamp: new Date().toISOString(),
+  },
+  {
+    id: "SENS-3",
+    name: "NH-24 Model Town Speed Gun",
+    type: "TrafficFlow",
+    location: { lat: 28.6325, lng: 77.3615 },
+    value: 145,
+    unit: "cars/min",
+    status: "Normal",
+    timestamp: new Date().toISOString(),
+  },
+  {
+    id: "SENS-4",
+    name: "JIIT Campus Acoustic Sensor",
+    type: "Acoustic",
+    location: { lat: 28.6304, lng: 77.3721 },
+    value: 58,
+    unit: "dB",
+    status: "Normal",
+    timestamp: new Date().toISOString(),
+  },
+  {
+    id: "SENS-5",
+    name: "Sector 62 D-Park Humidity Sensor",
+    type: "AirQuality",
+    location: { lat: 28.6265, lng: 77.3660 },
+    value: 65,
+    unit: "% RH",
+    status: "Normal",
+    timestamp: new Date().toISOString(),
+  },
+];
+
+const initialIntersections: SignalIntersection[] = [
+  {
+    id: "INT-1",
+    name: "Model Town Crossing (NH-24 & Spine)",
+    location: { lat: 28.6325, lng: 77.3615 },
+    state: "GREEN",
+    laneQueues: { north: 8, south: 12, east: 35, west: 40 },
+    rlOptimized: true,
+    rewardScore: 0.85,
+  },
+  {
+    id: "INT-2",
+    name: "Fortis Hospital T-Point",
+    location: { lat: 28.6245, lng: 77.3780 },
+    state: "RED",
+    laneQueues: { north: 4, south: 6, east: 5, west: 3 },
+    rlOptimized: false,
+    rewardScore: 0.95,
+  },
+  {
+    id: "INT-3",
+    name: "Sector 62 Metro Crossing",
+    location: { lat: 28.6212, lng: 77.3621 },
+    state: "YELLOW",
+    laneQueues: { north: 22, south: 18, east: 15, west: 20 },
+    rlOptimized: true,
+    rewardScore: 0.78,
+  },
+  {
+    id: "INT-4",
+    name: "Electronic City Station Crossing",
+    location: { lat: 28.6274, lng: 77.3813 },
+    state: "RED",
+    laneQueues: { north: 14, south: 10, east: 12, west: 11 },
+    rlOptimized: true,
+    rewardScore: 0.88,
+  },
+  {
+    id: "INT-5",
+    name: "Stellar IT Park Junction",
+    location: { lat: 28.6235, lng: 77.3820 },
+    state: "GREEN",
+    laneQueues: { north: 5, south: 3, east: 7, west: 4 },
+    rlOptimized: false,
+    rewardScore: 0.92,
+  },
+];
+
+const initialDrones: Drone[] = [
+  {
+    id: "DRONE-1",
+    name: "Hawk-Eye Alpha",
+    location: { lat: 28.6315, lng: 77.3621 }, // Fire station HQ
+    battery: 98,
+    status: "Standby",
+    mode: "Automatic",
+    connectionStatus: "Connected",
+    cameraPresetId: "preset-industrial",
+  },
+  {
+    id: "DRONE-2",
+    name: "SkyGuard Beta",
+    location: { lat: 28.6274, lng: 77.3813 }, // Metro station base
+    battery: 100,
+    status: "Standby",
+    mode: "Automatic",
+    connectionStatus: "Connected",
+    cameraPresetId: "preset-metro",
+  },
+];
+
+const initialIncidents: Incident[] = [
+  {
+    id: "INC-1",
+    type: "Traffic Accident",
+    severity: "High",
+    location: { lat: 28.6322, lng: 77.3680 },
+    status: "Active",
+    description: "Multi-vehicle collision on NH-24 Eastbound lane, blocking 2 lanes near Model Town Exit. Traffic backup rapidly increasing.",
+    timestamp: new Date(Date.now() - 5 * 60000).toISOString(),
+    reportingSource: "CCTV",
+    confidence: 96,
+    imageUrl: "https://images.unsplash.com/photo-1516738901171-8eb4fc13bd20?auto=format&fit=crop&w=800&q=80",
+    sopStep: "Standard Accident Response: CCTV confirms blockage. Dispatched NH-24 towing services. Set signal INT-1 green-time extension.",
+  },
+  {
+    id: "INC-2",
+    type: "Crowd Surge",
+    severity: "Medium",
+    location: { lat: 28.6212, lng: 77.3621 },
+    status: "Responding",
+    description: "Abnormal gathering of 250+ individuals near Noida Sector 62 Metro exit gate. Stampede risk flagged.",
+    timestamp: new Date(Date.now() - 15 * 60000).toISOString(),
+    reportingSource: "Social Signal",
+    confidence: 84,
+    sopStep: "Crowd Control Protocol: Police dispatch initiated. Metro Security on alert. Dynamic signage routing passengers to exit B.",
+  },
+];
+
+const initialCameras: CCTVCamera[] = [
+  {
+    id: "CAM-01",
+    name: "NH-24 Model Town Gate Cam",
+    location: { lat: 28.6325, lng: 77.3615 },
+    imageUrl: "https://images.unsplash.com/photo-1542362567-b07eac790947?auto=format&fit=crop&w=800&q=80",
+    status: "Online",
+    vehiclesCount: 42,
+    pedestriansCount: 2,
+    flowRate: 78,
+    congestionLevel: "High",
+    associatedSignalId: "INT-1",
+    yoloActive: true,
+  },
+  {
+    id: "CAM-02",
+    name: "Noida Sec-62 Metro Gate 1",
+    location: { lat: 28.6212, lng: 77.3621 },
+    imageUrl: "https://images.unsplash.com/photo-1555652736-e92021d28a10?auto=format&fit=crop&w=800&q=80",
+    status: "Online",
+    vehiclesCount: 16,
+    pedestriansCount: 52,
+    flowRate: 35,
+    congestionLevel: "High",
+    associatedSignalId: "INT-3",
+    yoloActive: true,
+  },
+  {
+    id: "CAM-03",
+    name: "Fortis Hospital Main Rd Cam",
+    location: { lat: 28.6242, lng: 77.3792 },
+    imageUrl: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=800&q=80",
+    status: "Online",
+    vehiclesCount: 9,
+    pedestriansCount: 14,
+    flowRate: 20,
+    congestionLevel: "Low",
+    associatedSignalId: "INT-2",
+    yoloActive: true,
+  },
+  {
+    id: "CAM-04",
+    name: "NH-24 Underpass Spillway Monitor",
+    location: { lat: 28.6335, lng: 77.3600 },
+    imageUrl: "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=800&q=80",
+    status: "Online",
+    vehiclesCount: 28,
+    pedestriansCount: 0,
+    flowRate: 52,
+    congestionLevel: "Medium",
+    yoloActive: true,
+  },
+  {
+    id: "CAM-05",
+    name: "Noida Electronic City Junction",
+    location: { lat: 28.6274, lng: 77.3813 },
+    imageUrl: "https://images.unsplash.com/photo-1561361513-2d000a50f0db?auto=format&fit=crop&w=800&q=80",
+    status: "Online",
+    vehiclesCount: 31,
+    pedestriansCount: 8,
+    flowRate: 60,
+    congestionLevel: "High",
+    associatedSignalId: "INT-4",
+    yoloActive: true,
+  },
+  {
+    id: "CAM-06",
+    name: "Jaypee Institute (JIIT) Campus Front",
+    location: { lat: 28.6304, lng: 77.3721 },
+    imageUrl: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=800&q=80",
+    status: "Online",
+    vehiclesCount: 5,
+    pedestriansCount: 22,
+    flowRate: 12,
+    congestionLevel: "Low",
+    associatedSignalId: "INT-5",
+    yoloActive: true,
+  },
+];
+
+// Memory Database
+let cityState: CityState = {
+  roads: initialRoads,
+  incidents: initialIncidents,
+  drones: initialDrones,
+  sensors: initialSensors,
+  intersections: initialIntersections,
+  stations: initialStations,
+  cctvCameras: initialCameras,
+  weather: {
+    temp: 34,
+    humidity: 62,
+    windSpeed: 14,
+    windDirection: "NW",
+    condition: "Sunny / Dusty",
+  },
+};
+
+// Queue of live events for streaming (Kafka simulation)
+let liveEvents: Array<{ id: string; type: string; data: any; timestamp: string }> = [];
+
+function pushEvent(type: string, data: any) {
+  const event = {
+    id: "EVT-" + Math.floor(Math.random() * 1000000),
+    type,
+    data,
+    timestamp: new Date().toISOString(),
+  };
+  liveEvents.push(event);
+  if (liveEvents.length > 50) liveEvents.shift();
+}
+
+// Background simulation ticker (Runs every 12 seconds to emulate Kafka, IoT, YOLO events)
+setInterval(() => {
+  // 1. Update sensor values slightly
+  cityState.sensors = cityState.sensors.map((s) => {
+    let newValue = s.value;
+    let newStatus = s.status;
+
+    if (s.type === "WaterLevel") {
+      // Simulate minor rain or pooling
+      newValue = Math.max(0.1, +(s.value + (Math.random() * 0.1 - 0.04)).toFixed(2));
+      if (newValue > 1.5) newStatus = "Critical";
+      else if (newValue > 0.8) newStatus = "Warning";
+      else newStatus = "Normal";
+    } else if (s.type === "AirQuality") {
+      newValue = Math.floor(s.value + (Math.random() * 10 - 5));
+      if (newValue > 300) newStatus = "Critical";
+      else if (newValue > 150) newStatus = "Warning";
+      else newStatus = "Normal";
+    } else if (s.type === "TrafficFlow") {
+      newValue = Math.floor(Math.max(10, s.value + (Math.random() * 20 - 10)));
+    } else if (s.type === "Acoustic") {
+      newValue = Math.floor(Math.max(45, s.value + (Math.random() * 12 - 6)));
+      if (newValue > 85) {
+        newStatus = "Warning";
+        pushEvent("ACOUSTIC_ANOMALY", { sensorId: s.id, decibels: newValue, description: "Unusual noise spike detected" });
+      } else {
+        newStatus = "Normal";
+      }
+    }
+
+    return { ...s, value: newValue, status: newStatus, timestamp: new Date().toISOString() };
+  });
+
+  // 2. Simulate Drone Flight if Dispatched or Patrolling
+  cityState.drones = cityState.drones.map((drone) => {
+    // If the drone is disconnected, it is inactive
+    if (drone.connectionStatus === "Disconnected") {
+      return drone;
+    }
+
+    // Low battery safety protocol
+    if (drone.battery < 20 && drone.status !== "Returning" && drone.status !== "Standby") {
+      pushEvent("DRONE_BATTERY_LOW", { droneId: drone.id, battery: drone.battery });
+      return {
+        ...drone,
+        status: "Returning",
+        targetIncidentId: undefined,
+        liveFeedUrl: undefined,
+      };
+    }
+
+    if (drone.status === "Dispatched" && drone.targetIncidentId) {
+      const incident = cityState.incidents.find((i) => i.id === drone.targetIncidentId);
+      if (incident) {
+        const dist = getDistanceMeters(drone.location, incident.location);
+        if (dist > 30) {
+          // Fly towards incident
+          const step = 0.0004; // step size in lat/lng approx 40 meters
+          const dLat = incident.location.lat - drone.location.lat;
+          const dLng = incident.location.lng - drone.location.lng;
+          const angle = Math.atan2(dLat, dLng);
+          
+          return {
+            ...drone,
+            location: {
+              lat: drone.location.lat + Math.sin(angle) * step,
+              lng: drone.location.lng + Math.cos(angle) * step,
+            },
+            battery: Math.max(10, drone.battery - 1),
+          };
+        } else {
+          // Reached! Start surveying
+          pushEvent("DRONE_SURVEY_START", { droneId: drone.id, incidentId: incident.id });
+          return {
+            ...drone,
+            status: "Surveying",
+            liveFeedUrl: "https://images.unsplash.com/photo-1527977966376-1c8408f9f108?auto=format&fit=crop&w=400&q=80",
+            battery: Math.max(10, drone.battery - 1),
+          };
+        }
+      }
+    } else if (drone.status === "Surveying" && drone.targetIncidentId) {
+      // Surveying... slowly drain battery
+      const incident = cityState.incidents.find((i) => i.id === drone.targetIncidentId);
+      if (!incident || incident.status === "Resolved") {
+        return { ...drone, status: "Returning", targetIncidentId: undefined };
+      }
+      return { ...drone, battery: Math.max(10, drone.battery - 1.5) };
+    } else if (drone.status === "Returning") {
+      // Fly back to Fire HQ (28.6315, 77.3621)
+      const baseLoc = { lat: 28.6315, lng: 77.3621 };
+      const dist = getDistanceMeters(drone.location, baseLoc);
+      if (dist > 30) {
+        const step = 0.0004;
+        const dLat = baseLoc.lat - drone.location.lat;
+        const dLng = baseLoc.lng - drone.location.lng;
+        const angle = Math.atan2(dLat, dLng);
+        return {
+          ...drone,
+          location: {
+            lat: drone.location.lat + Math.sin(angle) * step,
+            lng: drone.location.lng + Math.cos(angle) * step,
+          },
+          battery: Math.max(10, drone.battery - 0.5),
+        };
+      } else {
+        return { ...drone, status: "Standby", location: baseLoc, battery: 100 };
+      }
+    } else if (drone.status === "Standby" && (drone.mode || "Automatic") === "Automatic") {
+      // Orbiting patrol simulator for standby drones in Automatic mode
+      const time = Date.now() / 24000; // slow circular patrol pattern
+      const center = drone.id === "DRONE-1" ? { lat: 28.6315, lng: 77.3621 } : { lat: 28.6274, lng: 77.3813 };
+      const radius = drone.id === "DRONE-1" ? 0.003 : 0.0025;
+      return {
+        ...drone,
+        location: {
+          lat: center.lat + Math.sin(time) * radius,
+          lng: center.lng + Math.cos(time) * radius,
+        },
+        battery: Math.max(20, drone.battery - 0.15), // slowly drains while patrolling
+      };
+    } else if (drone.status === "Standby" && drone.battery < 100) {
+      // Recharging when standing by in manual mode or not patrolling
+      return {
+        ...drone,
+        battery: Math.min(100, drone.battery + 2),
+      };
+    }
+    return drone;
+  });
+
+  // 3. Simulate real-time CCTV AI stream updates
+  if (cityState.cctvCameras) {
+    cityState.cctvCameras = cityState.cctvCameras.map((cam) => {
+      if (cam.status !== "Online") return cam;
+      const vDelta = Math.floor(Math.random() * 5 - 2);
+      const pDelta = Math.floor(Math.random() * 3 - 1);
+      
+      const vehiclesCount = Math.max(0, Math.min(60, cam.vehiclesCount + vDelta));
+      const pedestriansCount = Math.max(0, Math.min(80, cam.pedestriansCount + pDelta));
+      
+      let congestionLevel: "Low" | "Medium" | "High" | "Severe" = "Low";
+      const totalFlux = vehiclesCount + (pedestriansCount * 0.3);
+      if (totalFlux > 35) congestionLevel = "Severe";
+      else if (totalFlux > 22) congestionLevel = "High";
+      else if (totalFlux > 10) congestionLevel = "Medium";
+      
+      const flowRate = Math.max(5, Math.min(120, Math.floor(vehiclesCount * 1.8 + Math.random() * 10)));
+      
+      return {
+        ...cam,
+        vehiclesCount,
+        pedestriansCount,
+        congestionLevel,
+        flowRate,
+      };
+    });
+  }
+
+  // 4. Random event simulation (YOLO trigger, Social post, IoT spill)
+  const rand = Math.random();
+  if (rand < 0.15) {
+    // Generate a random automated YOLO traffic congestion alert or signal optimization trigger
+    const road = cityState.roads[Math.floor(Math.random() * cityState.roads.length)];
+    road.congestion = Math.min(100, Math.max(10, road.congestion + Math.floor(Math.random() * 20 - 5)));
+    road.currentSpeed = Math.floor(road.speedLimit * (1 - road.congestion / 100));
+    
+    pushEvent("TRAFFIC_UPDATE", { roadId: road.id, name: road.name, congestion: road.congestion });
+  } else if (rand < 0.22) {
+    // Trigger automated YOLO camera alert
+    const duplicate = cityState.incidents.some((inc) => inc.type === "Weather Hazard" && inc.status === "Active");
+    if (!duplicate) {
+      const newInc: Incident = {
+        id: "INC-" + Math.floor(100 + Math.random() * 900),
+        type: "Weather Hazard",
+        severity: "Medium",
+        location: { lat: 28.6335, lng: 77.3600 }, // Underpass hydro sensor area
+        status: "Active",
+        description: "YOLO CCTV camera at NH-24 underpass detects pooling water starting to cover outer lanes.",
+        timestamp: new Date().toISOString(),
+        reportingSource: "CCTV",
+        confidence: 91,
+        sopStep: "Underpass Flooding Sop: Water level at 0.45m. Diverting traffic to overhead Sector 62 bridge. Dispatch pump crew.",
+      };
+      cityState.incidents.push(newInc);
+      pushEvent("INCIDENT_TRIGGERED", newInc);
+    }
+  }
+}, 12000);
+
+// Free Keyless Real-Time API Updates using Open-Meteo & OSRM
+async function updateRealTimeStats() {
+  console.log("Fetching actual real-time environmental & traffic data for Noida Sector 62...");
+
+  // 1. Fetch live weather for Noida Sector 62 (28.6273, 77.3725)
+  try {
+    const weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=28.6273&longitude=77.3725&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weather_code";
+    const weatherRes = await fetch(weatherUrl);
+    if (weatherRes.ok) {
+      const weatherData = await weatherRes.json();
+      const current = weatherData.current;
+      if (current) {
+        let condition = "Clear";
+        const code = current.weather_code;
+        if (code === 0) condition = "Sunny / Clear";
+        else if (code >= 1 && code <= 3) condition = "Mainly Clear / Cloudy";
+        else if (code >= 45 && code <= 48) condition = "Foggy / Smoggy";
+        else if (code >= 51 && code <= 67) condition = "Raining / Drizzle";
+        else if (code >= 71 && code <= 86) condition = "Snowing / Flurries";
+        else if (code >= 95 && code <= 99) condition = "Thunderstorm / Heavy Storm";
+
+        // Map wind direction code to compass points
+        const dirDeg = current.wind_direction_10m;
+        let windDirection = "N";
+        if (dirDeg > 22.5 && dirDeg <= 67.5) windDirection = "NE";
+        else if (dirDeg > 67.5 && dirDeg <= 112.5) windDirection = "E";
+        else if (dirDeg > 112.5 && dirDeg <= 157.5) windDirection = "SE";
+        else if (dirDeg > 157.5 && dirDeg <= 202.5) windDirection = "S";
+        else if (dirDeg > 202.5 && dirDeg <= 247.5) windDirection = "SW";
+        else if (dirDeg > 247.5 && dirDeg <= 292.5) windDirection = "W";
+        else if (dirDeg > 292.5 && dirDeg <= 337.5) windDirection = "NW";
+
+        cityState.weather = {
+          temp: Math.round(current.temperature_2m),
+          humidity: Math.round(current.relative_humidity_2m),
+          windSpeed: Math.round(current.wind_speed_10m),
+          windDirection,
+          condition,
+        };
+        console.log("Updated weather from Open-Meteo:", cityState.weather);
+      }
+    }
+  } catch (err) {
+    console.error("Failed to fetch real-time weather:", err);
+  }
+
+  // 2. Fetch live Air Quality for Noida Sector 62
+  try {
+    const aqiUrl = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=28.6273&longitude=77.3725&current=us_aqi,pm2_5,pm10";
+    const aqiRes = await fetch(aqiUrl);
+    if (aqiRes.ok) {
+      const aqiData = await aqiRes.json();
+      const current = aqiData.current;
+      if (current && current.us_aqi !== undefined) {
+        const usAqi = current.us_aqi;
+        console.log(`Updated Air Quality (US AQI) from Open-Meteo Air Quality API: ${usAqi}`);
+        
+        // Find the Air Quality IoT sensor (SENS-2) and update its value
+        cityState.sensors = cityState.sensors.map(s => {
+          if (s.id === "SENS-2") {
+            let status: "Critical" | "Normal" | "Warning" = "Normal";
+            if (usAqi > 300) status = "Critical";
+            else if (usAqi > 150) status = "Warning";
+            return {
+              ...s,
+              value: usAqi,
+              status,
+              timestamp: new Date().toISOString()
+            };
+          }
+          return s;
+        });
+      }
+    }
+  } catch (err) {
+    console.error("Failed to fetch real-time air quality:", err);
+  }
+
+  // 3. Fetch real-time traffic conditions from OSRM for Noida Road segments!
+  for (const road of cityState.roads) {
+    try {
+      const coordsString = road.coordinates.map(pt => `${pt.lng},${pt.lat}`).join(";");
+      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordsString}?overview=false`;
+      
+      const osrmRes = await fetch(osrmUrl);
+      if (osrmRes.ok) {
+        const osrmData = await osrmRes.json();
+        if (osrmData.routes && osrmData.routes.length > 0) {
+          const route = osrmData.routes[0];
+          const distanceMeters = route.distance; // in meters
+          const durationSeconds = route.duration; // in seconds
+          
+          if (durationSeconds > 0) {
+            // Speed in meters/second
+            const speedMPS = distanceMeters / durationSeconds;
+            // Convert to km/h
+            const calculatedSpeedKMH = speedMPS * 3.6;
+            
+            // Limit speed to speedLimit
+            const finalSpeed = Math.max(10, Math.min(road.speedLimit, Math.round(calculatedSpeedKMH)));
+            
+            // Calculate congestion based on how much slower it is than the speed limit
+            const congestionRatio = 1 - (finalSpeed / road.speedLimit);
+            // Congestion percentage between 5% and 95%
+            const congestionPercent = Math.max(5, Math.min(95, Math.round(congestionRatio * 100)));
+            
+            road.currentSpeed = finalSpeed;
+            road.congestion = congestionPercent;
+            
+            console.log(`Updated real-time OSRM traffic for road: ${road.name} -> Speed: ${finalSpeed} km/h, Congestion: ${congestionPercent}%`);
+          }
+        }
+      }
+      // Add a small delay between requests to be polite to the public OSRM server
+      await new Promise(resolve => setTimeout(resolve, 300));
+    } catch (err) {
+      console.error(`Failed to fetch real-time OSRM traffic for ${road.name}:`, err);
+    }
+  }
+}
+
+// In-memory sessions storage for active remote phone cameras
+interface PhoneCamSession {
+  connected: boolean;
+  latestFrame?: string;
+  frameCount: number;
+  aiResult?: any;
+}
+const phoneCamSessions: Record<string, PhoneCamSession> = {};
+
+async function startServer() {
+  const app = express();
+  const PORT = 3000;
+
+  // Run the free real-time API sync on boot-up and every 60 seconds
+  updateRealTimeStats().catch(err => console.error("Initial real-time fetch failed:", err));
+  setInterval(() => {
+    updateRealTimeStats().catch(err => console.error("Periodic real-time fetch failed:", err));
+  }, 60000);
+
+  // JSON Middleware for maps/RAG configurations
+  app.use(express.json({ limit: "15mb" }));
+
+  // API: Get Full Current City Twin State
+  app.get("/api/city/state", (req, res) => {
+    res.json(cityState);
+  });
+
+  // --- MOBILE PHONE CAMERA LINK ENDPOINTS ---
+  app.post("/api/phone-camera/connect/:id", (req, res) => {
+    const { id } = req.params;
+    phoneCamSessions[id] = {
+      connected: true,
+      frameCount: 0,
+    };
+    console.log(`Mobile camera registered connection session: ${id}`);
+    res.json({ success: true });
+  });
+
+  app.post("/api/phone-camera/disconnect/:id", (req, res) => {
+    const { id } = req.params;
+    if (phoneCamSessions[id]) {
+      phoneCamSessions[id].connected = false;
+    }
+    console.log(`Mobile camera disconnected connection session: ${id}`);
+    res.json({ success: true });
+  });
+
+  app.get("/api/phone-camera/status/:id", (req, res) => {
+    const { id } = req.params;
+    const session = phoneCamSessions[id] || { connected: false, frameCount: 0 };
+    res.json(session);
+  });
+
+  app.post("/api/phone-camera/upload/:id", async (req, res) => {
+    const { id } = req.params;
+    const { base64Image } = req.body;
+
+    if (!phoneCamSessions[id]) {
+      phoneCamSessions[id] = { connected: true, frameCount: 0 };
+    }
+
+    const session = phoneCamSessions[id];
+    session.connected = true;
+    session.latestFrame = base64Image;
+    session.frameCount += 1;
+
+    const gemini = getGeminiClient();
+    let scanResult = {
+      breachDetected: false,
+      type: "Security Threat",
+      severity: "Low",
+      description: "Direct mobile surveillance node active. Background conditions clear.",
+      yoloBoundingBoxes: "",
+      sopStep: "SOP-SECURITY: Continuous surveillance loop."
+    };
+
+    if (gemini && base64Image) {
+      try {
+        console.log(`Running central AI triage scan on Mobile Patrol Camera: ${id}`);
+        let promptText = `
+          You are the AI Patrol Security Core for Metropolis Shield.
+          Analyze this real-time smartphone patrol camera frame.
+          Identify if any smart city security issue, safety hazard, traffic accident, fire, water pooling, or intrusion is present.
+          
+          Respond in strict JSON with the following schema:
+          {
+            "breachDetected": boolean,
+            "type": "Fire" | "Traffic Accident" | "Crowd Surge" | "Security Threat" | "Medical Emergency" | "Weather Hazard",
+            "severity": "Critical" | "High" | "Medium" | "Low",
+            "description": "A 2-sentence precise description of what you see.",
+            "yoloBoundingBoxes": "A compact representation like '[Threat: 0.95 (x: 20, y: 30, w: 25, h: 40)]' or empty if none",
+            "sopStep": "SOP instruction starting with SOP-..."
+          }
+        `;
+
+        let contents: any[] = [{
+          inlineData: {
+            mimeType: "image/jpeg",
+            data: base64Image.replace(/^data:image\/\w+;base64,/, ""),
+          },
+        }, { text: promptText }];
+
+        const result = await gemini.models.generateContent({
+          model: "gemini-3.5-flash",
+          contents,
+          config: {
+            responseMimeType: "application/json",
+          },
+        });
+
+        const parsed = JSON.parse(result.text || "{}");
+        if (parsed.description) {
+          scanResult = {
+            breachDetected: Boolean(parsed.breachDetected),
+            type: parsed.type || "Security Threat",
+            severity: parsed.severity || "Medium",
+            description: parsed.description,
+            yoloBoundingBoxes: parsed.yoloBoundingBoxes || "",
+            sopStep: parsed.sopStep || "SOP-SECURITY: Continuous surveillance loop."
+          };
+        }
+      } catch (e) {
+        console.error("Gemini Mobile Scanner failed, using robust fallback presets:", e);
+      }
+    } else {
+      // Robust offline / simulated AI scanner fallback to make the camera footage scanning interactive
+      // Triggers a simulated incident every 4 frames so users can test dispatches and GIS integrations
+      if (session.frameCount % 4 === 3) {
+        const simulatedThreats = [
+          {
+            breachDetected: true,
+            type: "Security Threat",
+            severity: "High",
+            description: "Suspicious individual spotted climbing a restricted perimeter fence near Sector-62 power grid substation.",
+            yoloBoundingBoxes: "[Intruder Fence: 0.91 (x: 35, y: 40, w: 12, h: 28)]",
+            sopStep: "SOP-SECURITY: Dispatch nearest patrol officers immediately and broadcast voice deterrents."
+          },
+          {
+            breachDetected: true,
+            type: "Fire",
+            severity: "Critical",
+            description: "Thermal flare detected. Minor localized dumpster fire starting near Sector-62 bus shelter.",
+            yoloBoundingBoxes: "[Dumpster Fire: 0.96 (x: 20, y: 55, w: 22, h: 18)]",
+            sopStep: "SOP-FIRE: Direct automated sprinkler system deployment and alert local fire engine brigade."
+          },
+          {
+            breachDetected: true,
+            type: "Crowd Surge",
+            severity: "Medium",
+            description: "Sudden dense pedestrian build-up detected near the Noida Sector-62 Metro entrance stairwells.",
+            yoloBoundingBoxes: "[Crowd Accumulation: 0.85 (x: 25, y: 30, w: 45, h: 35)]",
+            sopStep: "SOP-TRAFFIC: Direct on-ground marshals to ease pedestrian flow and open redundant exits."
+          },
+          {
+            breachDetected: true,
+            type: "Weather Hazard",
+            severity: "Medium",
+            description: "Significant localized water pooling and storm drain blockage detected near the underpass entry.",
+            yoloBoundingBoxes: "[Water Logging: 0.88 (x: 10, y: 70, w: 80, h: 15)]",
+            sopStep: "SOP-WEATHER: Notify smart sanitation crew to clear storm grates and deploy auxiliary pumps."
+          }
+        ];
+        // Select deterministic or random threat based on frame count
+        scanResult = simulatedThreats[Math.floor(session.frameCount / 4) % simulatedThreats.length];
+      }
+    }
+
+    session.aiResult = scanResult;
+
+    // Handle Threat Triggering in the Digital Twin environment
+    if (scanResult.breachDetected) {
+      const newId = "INC-" + Math.floor(400 + Math.random() * 400);
+      const newIncident: Incident = {
+        id: newId,
+        type: scanResult.type as IncidentType,
+        severity: scanResult.severity as IncidentSeverity,
+        location: { lat: 28.6273, lng: 77.3725 }, // Centered in Noida Sector-62
+        status: "Active",
+        description: `[Mobile Patrol Link - ${id}] ${scanResult.description}`,
+        timestamp: new Date().toISOString(),
+        reportingSource: "CCTV",
+        confidence: 94,
+        yoloBoundingBoxes: scanResult.yoloBoundingBoxes,
+        sopStep: scanResult.sopStep,
+        imageUrl: base64Image,
+      };
+
+      cityState.incidents.unshift(newIncident);
+      pushEvent("INCIDENT_TRIGGERED", newIncident);
+      console.log(`🚨 THREAT TRIGGERED FROM PHONE CAMERA LINK ${id}: ${scanResult.type}`);
+    }
+
+    res.json({ success: true, aiResult: scanResult });
+  });
+
+  // API: Force Refresh Traffic using Free APIs (OSRM & Open-Meteo)
+  app.post("/api/city/refresh-traffic", async (req, res) => {
+    try {
+      await updateRealTimeStats();
+      res.json({ success: true, cityState });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // API: Spatial Query (PostGIS emulation in Node)
+  app.post("/api/city/spatial-query", (req, res) => {
+    const { queryType, radiusMeters, referenceLocation, incidentId } = req.body;
+
+    if (!referenceLocation) {
+      return res.status(400).json({ error: "Reference location is required" });
+    }
+
+    try {
+      if (queryType === "NEAREST_STATION") {
+        // Find nearest emergency vehicle/hospital
+        let nearest: EmergencyStation | null = null;
+        let minDist = Infinity;
+        
+        cityState.stations.forEach((station) => {
+          const dist = getDistanceMeters(referenceLocation, station.location);
+          if (dist < minDist) {
+            minDist = dist;
+            nearest = station;
+          }
+        });
+
+        return res.json({
+          queryType,
+          nearest,
+          distanceMeters: Math.round(minDist),
+          sqlQueryMock: `SELECT id, name, type, ST_Distance(geom, ST_SetSRID(ST_MakePoint(${referenceLocation.lng}, ${referenceLocation.lat}), 4326)) as dist_meters FROM emergency_stations ORDER BY geom <-> ST_SetSRID(ST_MakePoint(${referenceLocation.lng}, ${referenceLocation.lat}), 4326) LIMIT 1;`,
+        });
+      }
+
+      if (queryType === "INCIDENTS_WITHIN_RADIUS") {
+        const radius = radiusMeters || 1000;
+        const matches = cityState.incidents.filter((inc) => {
+          const dist = getDistanceMeters(referenceLocation, inc.location);
+          return dist <= radius;
+        }).map((inc) => ({
+          ...inc,
+          distanceMeters: Math.round(getDistanceMeters(referenceLocation, inc.location)),
+        }));
+
+        return res.json({
+          queryType,
+          matches,
+          radiusMeters: radius,
+          sqlQueryMock: `SELECT id, type, ST_AsText(geom) FROM incidents WHERE ST_DWithin(geom::geography, ST_MakePoint(${referenceLocation.lng}, ${referenceLocation.lat})::geography, ${radius});`,
+        });
+      }
+
+      return res.status(400).json({ error: "Unsupported spatial query type" });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // API: Citizen SOS Portal (Multimodal AI classification)
+  app.post("/api/city/report", async (req, res) => {
+    const { type, severity, description, location, base64Image, reportingSource } = req.body;
+
+    if (!description || !location) {
+      return res.status(400).json({ error: "Description and Location coordinates are required." });
+    }
+
+    const newId = "INC-" + Math.floor(200 + Math.random() * 800);
+    const resolvedType = type || "Weather Hazard";
+    const resolvedSeverity = severity || "Medium";
+
+    let confidence = 80;
+    let yoloBoundingBoxes = "";
+    let systemAnalysis = "Default standard dispatch.";
+
+    // If there is an image, we can call Gemini for real Multimodal validation & YOLO bounding box estimation!
+    const gemini = getGeminiClient();
+    if (gemini) {
+      try {
+        console.log(`Analyzing report #${newId} with Gemini Multimodal AI...`);
+        let promptText = `
+          You are the AI triage system for a Smart City Digital Twin.
+          Analyze this emergency citizen report image and text description: "${description}".
+          
+          Respond in strict JSON with the following schema:
+          {
+            "confidence": (number between 0 and 100 indicating confidence of validity),
+            "severity": ("Critical" | "High" | "Medium" | "Low"),
+            "category": ("Fire" | "Traffic Accident" | "Crowd Surge" | "Security Threat" | "Medical Emergency" | "Weather Hazard"),
+            "yoloBoundingBoxes": "A compact string description of detected regions like '[Fire: 0.85 (x: 45, y: 12, w: 20, h: 30)]'",
+            "incidentAnalysis": "A 2-sentence summary of findings, including wind, fire, or pedestrian impacts."
+          }
+        `;
+
+        let contents: any[] = [];
+        if (base64Image) {
+          contents.push({
+            inlineData: {
+              mimeType: "image/jpeg",
+              data: base64Image.replace(/^data:image\/\w+;base64,/, ""),
+            },
+          });
+        }
+        contents.push({ text: promptText });
+
+        const result = await gemini.models.generateContent({
+          model: "gemini-3.5-flash",
+          contents,
+          config: {
+            responseMimeType: "application/json",
+          },
+        });
+
+        const jsonResp = JSON.parse(result.text || "{}");
+        confidence = jsonResp.confidence || 85;
+        yoloBoundingBoxes = jsonResp.yoloBoundingBoxes || "";
+        systemAnalysis = jsonResp.incidentAnalysis || description;
+      } catch (geminiErr) {
+        console.error("Gemini reporting triage failed, falling back to simulated analysis:", geminiErr);
+        systemAnalysis = "Fallback simulated response. " + description;
+        yoloBoundingBoxes = "[Simulated Detection: Event matched with high priority]";
+      }
+    } else {
+      systemAnalysis = "Local processing completed. " + description;
+      yoloBoundingBoxes = "[Simulated Detection: Confidence Level 88%]";
+    }
+
+    // Determine SOP step (RAG Manual lookup simulation)
+    let sopStep = "Activate standard first-responder response. Notify Sector 62 units.";
+    if (resolvedType.includes("Fire")) {
+      sopStep = "Automatic SOP Activated: High Wind Alert + Fire overlap. Dispatched 3 fire trucks from Station HQ. Deployed Hawk-Eye Alpha Drone.";
+    } else if (resolvedType.includes("Traffic")) {
+      sopStep = "Automatic SOP Activated: Congestion detected. Extends metro signals green time. Alert highway patrol.";
+    }
+
+    const newIncident: Incident = {
+      id: newId,
+      type: resolvedType as IncidentType,
+      severity: resolvedSeverity as IncidentSeverity,
+      location,
+      status: "Active",
+      description: systemAnalysis,
+      timestamp: new Date().toISOString(),
+      reportingSource: reportingSource || "Citizen SOS",
+      confidence,
+      yoloBoundingBoxes,
+      imageUrl: base64Image ? base64Image : undefined,
+      sopStep,
+    };
+
+    cityState.incidents.unshift(newIncident);
+    pushEvent("INCIDENT_TRIGGERED", newIncident);
+
+    // If it is a critical fire/accident, launch the standby drone automatically!
+    const standbyDrone = cityState.drones.find((d) => d.status === "Standby");
+    if (standbyDrone && (resolvedSeverity === "Critical" || resolvedSeverity === "High")) {
+      standbyDrone.status = "Dispatched";
+      standbyDrone.targetIncidentId = newId;
+      pushEvent("DRONE_DISPATCHED", { droneId: standbyDrone.id, targetIncidentId: newId });
+    }
+
+    res.json(newIncident);
+  });
+
+  // API: Dispatch Drone Manually
+  app.post("/api/city/dispatch-drone", (req, res) => {
+    const { droneId, incidentId } = req.body;
+    const drone = cityState.drones.find((d) => d.id === droneId);
+    const incident = cityState.incidents.find((i) => i.id === incidentId);
+
+    if (!drone || !incident) {
+      return res.status(404).json({ error: "Drone or Incident not found" });
+    }
+
+    drone.status = "Dispatched";
+    drone.targetIncidentId = incidentId;
+    incident.status = "DroneDispatched";
+
+    pushEvent("DRONE_DISPATCHED", { droneId, targetIncidentId: incidentId });
+    res.json({ message: `Drone ${drone.name} dispatched to Incident ${incidentId}.`, drone });
+  });
+
+  // Camera Presets for Drone Live Feeds
+  const DRONE_CAMERA_PRESETS = [
+    {
+      id: "preset-industrial",
+      name: "Sector 62 Industrial Perimeter",
+      description: "Perimeter fence monitoring near Noida Sector 62 C-Block Industrial Loop.",
+      imageUrl: "https://images.unsplash.com/photo-1590674899484-d5640e854abe?auto=format&fit=crop&w=800&q=80",
+      defaultThreat: {
+        breachDetected: true,
+        type: "Security Threat",
+        severity: "High",
+        description: "Anomalous heat signature detected scaling the outer security fence of C-Block transformer station.",
+        yoloBoundingBoxes: "[Intruder: 0.94 (x: 42, y: 35, w: 10, h: 25)]",
+        sopStep: "SOP-SECURITY: Dispatch sector patrols. Maintained thermal target tracking lock."
+      }
+    },
+    {
+      id: "preset-highway",
+      name: "NH-24 Overpass Corridor",
+      description: "Traffic speed and lane safety observation at Model Town overpass.",
+      imageUrl: "https://images.unsplash.com/photo-1513828583848-6bab6a73eb23?auto=format&fit=crop&w=800&q=80",
+      defaultThreat: {
+        breachDetected: true,
+        type: "Traffic Accident",
+        severity: "Critical",
+        description: "Multi-vehicle collision blocking active lanes on NH-24 near Model Town exit.",
+        yoloBoundingBoxes: "[Wreckage: 0.98 (x: 15, y: 50, w: 45, h: 30)]",
+        sopStep: "SOP-TRAFFIC: Route Fortis EMS unit. Transition signal intersection INT-1 green cycle to drain queues."
+      }
+    },
+    {
+      id: "preset-mall",
+      name: "Sector 62 Mall Plaza",
+      description: "Pedestrian crowding & safety checks near commercial plaza corridor.",
+      imageUrl: "https://images.unsplash.com/photo-1555652736-e92021d28a10?auto=format&fit=crop&w=800&q=80",
+      defaultThreat: {
+        breachDetected: false,
+        type: "Crowd Surge",
+        severity: "Low",
+        description: "Pedestrian density is within normal range. Security index is safe, no anomalies reported.",
+        yoloBoundingBoxes: "[Pedestrians: 0.88 (x: 60, y: 70, w: 30, h: 20)]",
+        sopStep: "SOP-NORMAL: Continuous passive orbit. No dispatch actions required."
+      }
+    },
+    {
+      id: "preset-substation",
+      name: "Central Power Grid Sector 62",
+      description: "High voltage substation infrastructure monitoring near Sector 62 Fire Station.",
+      imageUrl: "https://images.unsplash.com/photo-1621905252507-b354bc25edac?auto=format&fit=crop&w=800&q=80",
+      defaultThreat: {
+        breachDetected: true,
+        type: "Fire",
+        severity: "Critical",
+        description: "Localized transformer sparks producing brush fire smoke in secondary utility yard.",
+        yoloBoundingBoxes: "[Smoke: 0.92 (x: 75, y: 20, w: 15, h: 35)]",
+        sopStep: "SOP-FIRE: Dispatched high-volume tenders from Noida Sec-62 HQ. Autonomous water mist system triggered."
+      }
+    },
+    {
+      id: "preset-metro",
+      name: "Electronic City Metro Exit B",
+      description: "Transit gateway pedestrian flows and park-and-ride facilities.",
+      imageUrl: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80",
+      defaultThreat: {
+        breachDetected: false,
+        type: "Security Threat",
+        severity: "Low",
+        description: "Metro entrance area is fully secure. Flow rates are steady and bicycle ranks are organized.",
+        yoloBoundingBoxes: "[Clean Area: 1.00]",
+        sopStep: "SOP-NORMAL: Nominal status. Central transit guard loop holds."
+      }
+    }
+  ];
+
+  // API: Get Drone presets
+  app.get("/api/drone/presets", (req, res) => {
+    res.json(DRONE_CAMERA_PRESETS);
+  });
+
+  // API: Connect New Drone
+  app.post("/api/city/connect-drone", (req, res) => {
+    const { name, id, location } = req.body;
+    if (!name || !id || !location) {
+      return res.status(400).json({ error: "Drone name, ID, and location are required." });
+    }
+
+    // Check if ID already exists
+    const exists = cityState.drones.find((d) => d.id === id);
+    if (exists) {
+      return res.status(400).json({ error: `Drone with ID ${id} is already connected.` });
+    }
+
+    const newDrone: Drone = {
+      id,
+      name,
+      location,
+      battery: 100,
+      status: "Standby",
+      mode: "Manual",
+      connectionStatus: "Connected",
+      cameraPresetId: "preset-industrial",
+    };
+
+    cityState.drones.push(newDrone);
+    pushEvent("DRONE_CONNECTED", { droneId: id, name });
+    res.json({ message: `Drone ${name} successfully connected to tactical web command portal.`, drone: newDrone });
+  });
+
+  // API: Update Drone parameters
+  app.post("/api/city/update-drone", (req, res) => {
+    const { droneId, mode, connectionStatus, cameraPresetId } = req.body;
+    const drone = cityState.drones.find((d) => d.id === droneId);
+
+    if (!drone) {
+      return res.status(404).json({ error: "Drone not found" });
+    }
+
+    if (mode) drone.mode = mode;
+    if (connectionStatus) {
+      drone.connectionStatus = connectionStatus;
+      pushEvent("DRONE_LINK_UPDATE", { droneId, connectionStatus });
+    }
+    if (cameraPresetId) drone.cameraPresetId = cameraPresetId;
+
+    res.json({ message: `Drone ${drone.name} telemetry parameters synced.`, drone });
+  });
+
+  // API: Manual Steering Control
+  app.post("/api/city/manual-steer-drone", (req, res) => {
+    const { droneId, direction } = req.body;
+    const drone = cityState.drones.find((d) => d.id === droneId);
+
+    if (!drone) {
+      return res.status(404).json({ error: "Drone not found." });
+    }
+
+    if (drone.connectionStatus === "Disconnected") {
+      return res.status(400).json({ error: "Cannot control a disconnected drone." });
+    }
+
+    const step = 0.0008; // steering distance delta (~80 meters)
+    let newLat = drone.location.lat;
+    let newLng = drone.location.lng;
+
+    if (direction === "N") newLat += step;
+    else if (direction === "S") newLat -= step;
+    else if (direction === "E") newLng += step;
+    else if (direction === "W") newLng -= step;
+
+    drone.location = { lat: newLat, lng: newLng };
+    drone.battery = Math.max(10, drone.battery - 0.5); // Minor battery cost to steer
+
+    pushEvent("DRONE_MANUAL_STEER", { droneId, direction, newLocation: drone.location });
+    res.json({ success: true, drone });
+  });
+
+  // API: Drone AI Footage Scan (Gemini 3.5 multimodal detection)
+  app.post("/api/drone/scan-footage", async (req, res) => {
+    const { droneId, cameraPresetId, customImageBase64 } = req.body;
+    const drone = cityState.drones.find((d) => d.id === droneId);
+
+    if (!drone) {
+      return res.status(404).json({ error: "Drone not found." });
+    }
+
+    const preset = DRONE_CAMERA_PRESETS.find((p) => p.id === cameraPresetId) || DRONE_CAMERA_PRESETS[0];
+    const gemini = getGeminiClient();
+
+    let scanResult = { ...preset.defaultThreat };
+
+    if (gemini) {
+      try {
+        console.log(`Running central AI triage scan on Drone ${drone.name} video feed...`);
+        let promptText = `
+          You are the Drone Tactical AI Core for Metropolis Shield.
+          Analyze this drone aerial footage and scan report request.
+          Area of operation: "${preset.name}". Context description: "${preset.description}".
+          
+          Identify if any smart city security breach, threat, hazard, or safety incident is present.
+          Incident types: "Fire", "Traffic Accident", "Crowd Surge", "Security Threat", "Medical Emergency", "Weather Hazard".
+          
+          If analyzing a customized image, analyze it for physical threats, fire, accidents, fence climbing, or suspicious activities.
+          
+          Respond in strict JSON with:
+          {
+            "breachDetected": boolean,
+            "type": "Fire" | "Traffic Accident" | "Crowd Surge" | "Security Threat" | "Medical Emergency" | "Weather Hazard",
+            "severity": "Critical" | "High" | "Medium" | "Low",
+            "description": "A 2-sentence precise description of detected regions, landmarks (Sector 62 Noida/NH-24), or safe status.",
+            "yoloBoundingBoxes": "Compact string tag representation like '[Threat: 0.92 (x: 22, y: 40, w: 15, h: 25)]'",
+            "sopStep": "SOP instruction starting with SOP-..."
+          }
+        `;
+
+        let contents: any[] = [];
+        if (customImageBase64) {
+          contents.push({
+            inlineData: {
+              mimeType: "image/jpeg",
+              data: customImageBase64.replace(/^data:image\/\w+;base64,/, ""),
+            },
+          });
+        }
+        contents.push({ text: promptText });
+
+        const result = await gemini.models.generateContent({
+          model: "gemini-3.5-flash",
+          contents,
+          config: {
+            responseMimeType: "application/json",
+          },
+        });
+
+        const parsed = JSON.parse(result.text || "{}");
+        if (parsed.description) {
+          scanResult = {
+            breachDetected: Boolean(parsed.breachDetected),
+            type: parsed.type || "Security Threat",
+            severity: parsed.severity || "Medium",
+            description: parsed.description,
+            yoloBoundingBoxes: parsed.yoloBoundingBoxes || "",
+            sopStep: parsed.sopStep || "SOP-SECURITY: Continuous surveillance loop."
+          };
+        }
+      } catch (geminiErr) {
+        console.error("Gemini Drone Scanner failed, using robust fallback presets:", geminiErr);
+        // Fall back to preset default scenario
+      }
+    }
+
+    // Handle Threat Triggering in the Digital Twin environment
+    if (scanResult.breachDetected) {
+      const newId = "INC-" + Math.floor(400 + Math.random() * 400);
+      const newIncident: Incident = {
+        id: newId,
+        type: scanResult.type as IncidentType,
+        severity: scanResult.severity as IncidentSeverity,
+        location: { ...drone.location }, // Aligns threat exactly to the drone's coordinates!
+        status: "Active",
+        description: `[Drone AI Patrol - ${drone.name}] ${scanResult.description}`,
+        timestamp: new Date().toISOString(),
+        reportingSource: "Drone Patrol",
+        confidence: 94,
+        yoloBoundingBoxes: scanResult.yoloBoundingBoxes,
+        sopStep: scanResult.sopStep,
+        imageUrl: customImageBase64 ? customImageBase64 : preset.imageUrl,
+      };
+
+      cityState.incidents.unshift(newIncident);
+      pushEvent("INCIDENT_TRIGGERED", newIncident);
+
+      // Lock drone into active survey orbit at this incident
+      drone.status = "Surveying";
+      drone.targetIncidentId = newId;
+      drone.lastScanResult = scanResult;
+
+      pushEvent("DRONE_SURVEY_START", { droneId: drone.id, incidentId: newId });
+      res.json({ message: "WARNING: SECURITY BREACH DETECTED. Incident cataloged and drone locked in survey orbit.", scanResult, incident: newIncident });
+    } else {
+      drone.lastScanResult = scanResult;
+      res.json({ message: "Scan complete: Area secure.", scanResult });
+    }
+  });
+
+  // API: Resolve Incident
+  app.post("/api/city/resolve-incident", (req, res) => {
+    const { incidentId } = req.body;
+    const incident = cityState.incidents.find((i) => i.id === incidentId);
+
+    if (!incident) {
+      return res.status(404).json({ error: "Incident not found" });
+    }
+
+    incident.status = "Resolved";
+    
+    // Free any drone monitoring this
+    cityState.drones.forEach((d) => {
+      if (d.targetIncidentId === incidentId) {
+        d.status = "Returning";
+        d.targetIncidentId = undefined;
+        d.liveFeedUrl = undefined;
+      }
+    });
+
+    pushEvent("INCIDENT_RESOLVED", { incidentId });
+    res.json({ message: `Incident ${incidentId} marked as resolved.`, incident });
+  });
+
+  // API: Control Traffic Light (RL optimization simulation)
+  app.post("/api/city/optimize-signals", (req, res) => {
+    const { intersectionId, action } = req.body;
+    const intersection = cityState.intersections.find((i) => i.id === intersectionId);
+
+    if (!intersection) {
+      return res.status(404).json({ error: "Intersection not found" });
+    }
+
+    intersection.state = action || (intersection.state === "RED" ? "GREEN" : "RED");
+    intersection.rlOptimized = true;
+    
+    // Simulate queues draining after signal optimization
+    if (intersection.state === "GREEN") {
+      intersection.laneQueues.east = Math.max(2, intersection.laneQueues.east - 15);
+      intersection.laneQueues.west = Math.max(2, intersection.laneQueues.west - 15);
+    } else {
+      intersection.laneQueues.north = Math.max(2, intersection.laneQueues.north - 10);
+      intersection.laneQueues.south = Math.max(2, intersection.laneQueues.south - 10);
+    }
+    
+    intersection.rewardScore = +(0.8 + Math.random() * 0.18).toFixed(2);
+
+    pushEvent("RL_SIGNAL_OPTIMIZED", {
+      intersectionId,
+      state: intersection.state,
+      rewardScore: intersection.rewardScore,
+    });
+
+    res.json(intersection);
+  });
+
+  // API: Time-Series Forecasting Node (Mathematical Chronos model)
+  app.get("/api/city/forecast", (req, res) => {
+    const forecasts: ForecastData[] = [];
+    const now = new Date();
+
+    for (let i = 1; i <= 6; i++) {
+      const forecastTime = new Date(now.getTime() + i * 30 * 60000);
+      const hours = forecastTime.getHours();
+      
+      // Predict dynamic values based on hour (peak traffic hours vs night hours)
+      let trafficMultiplier = 1.0;
+      if ((hours >= 8 && hours <= 10) || (hours >= 17 && hours <= 19)) {
+        trafficMultiplier = 2.2; // Office commute peaks
+      } else if (hours >= 23 || hours <= 5) {
+        trafficMultiplier = 0.2; // Midnight lulls
+      } else {
+        trafficMultiplier = 1.1;
+      }
+
+      // Calculate simulated predictions
+      const trafficCongestion = Math.round(Math.min(100, (40 + Math.sin(i) * 15) * trafficMultiplier));
+      const floodRisk = Math.round(Math.min(100, Math.max(5, 10 + Math.sin(i / 2) * 8 + (cityState.sensors[0].value > 0.5 ? 45 : 0))));
+      const energyDemand = Math.round(50 + Math.sin(i + 1) * 12 + (hours > 12 && hours < 16 ? 25 : 0)); // dynamic HVAC load
+
+      forecasts.push({
+        time: forecastTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        trafficCongestion,
+        floodRisk,
+        energyDemand,
+      });
+    }
+
+    res.json(forecasts);
+  });
+
+  // API: CityGPT Copilot (Gemini RAG + Explainable Routing)
+  app.post("/api/gemini/copilot", async (req, res) => {
+    const { message, chatHistory } = req.body;
+
+    if (!message) {
+      return res.status(400).json({ error: "Message is required" });
+    }
+
+    const gemini = getGeminiClient();
+
+    // Context preparation: RAG manuals + Live Digital Twin state
+    const incidentContext = cityState.incidents
+      .map(
+        (i) =>
+          `- Incident ${i.id}: Type ${i.type}, Severity ${i.severity}, Location (Lat: ${i.location.lat}, Lng: ${i.location.lng}), Status: ${i.status}, Description: "${i.description}"`
+      )
+      .join("\n");
+
+    const sensorContext = cityState.sensors
+      .map((s) => `- Sensor ${s.id} (${s.name}): Value ${s.value} ${s.unit}, Status: ${s.status}`)
+      .join("\n");
+
+    const roadContext = cityState.roads
+      .map((r) => `- Road ${r.id} (${r.name}): Congestion ${r.congestion}%, Current Avg Speed ${r.currentSpeed} km/h`)
+      .join("\n");
+
+    const systemInstruction = `
+      You are CityGPT, the intelligent Copilot for the Metropolis Twin (Sector 62 Noida & NH-24 Core).
+      You have access to the city policies, emergency manuals, SOPs, and live telemetry data.
+      
+      === LIVE TELEMETRY ===
+      [Active Incidents]:
+      ${incidentContext || "No active emergencies."}
+      
+      [IoT Sensors]:
+      ${sensorContext}
+      
+      [Traffic Nodes]:
+      ${roadContext}
+      
+      === STANDARD OPERATING PROCEDURES (RAG KNOWLEDGE) ===
+      - SOP-FIRE: Fire detected combined with Wind > 10m/s requires dispatch of 3 core tenders + Alpha drone.
+      - SOP-FLOOD: Water level at NH-24 Underpass exceeding 0.7m requires immediate lane lock & signal detour (INT-1).
+      - SOP-TRAFFIC: NH-24 congestion > 60% triggers automatic optimization (extend East-West Green cycles to 80s).
+      
+      === GRAPH NEURAL NETWORKS (EMERGENCY ROUTING) ===
+      When routing ambulances/emergency vehicles to incidents, calculate route using the road nodes:
+      - Fortis Hospital is at Road-3, which connects directly to Spine Road (Road-2) and Metro boulevard (Road-4).
+      - NH-24 connects to Spine Road (Road-2) via Signal Crossing INT-1.
+      - Advise vehicles to avoid segments with >50% congestion.
+      
+      Respond professionally, briefly, with bullet points. Explain your reasoning transparently (Explainable AI).
+    `;
+
+    if (gemini) {
+      try {
+        console.log(`Querying CityGPT for: "${message}"`);
+        const result = await gemini.models.generateContent({
+          model: "gemini-3.5-flash",
+          contents: message,
+          config: {
+            systemInstruction,
+          },
+        });
+
+        res.json({ text: result.text });
+      } catch (e: any) {
+        console.error("CityGPT Gemini call failed, using simulation:", e);
+        res.json({ text: `[Simulated CityGPT] Call failed due to API limitations. Local fallback:
+        - Active Incidents monitored: ${cityState.incidents.length}
+        - Current weather stands at ${cityState.weather.temp}°C, Wind ${cityState.weather.windSpeed} km/h ${cityState.weather.windDirection}.
+        - NH-24 current flow is steady at 75km/h.` });
+      }
+    } else {
+      // Simulate answer if no key
+      res.json({
+        text: `### [Simulated CityGPT] No Gemini API key provided.
+        
+Here is the status calculated from local rules:
+* **NH-24 Accident (INC-1):** High severity. Recommendation: Dispatch *Hawk-Eye Alpha Drone* for aerial verification. Employs Dijkstra's algorithm to route responders from Fortis Noida via **Sector 62 Spine Road** avoiding Sector Metro crossing due to 55% congestion.
+* **Underpass Hydrometer:** Current level is ${cityState.sensors[0].value}m. Safe threshold.
+* **RL Traffic Signal Optimization:** Signal intersections INT-1 and INT-3 are active. Running PPO (Proximal Policy Optimization) reinforcement loop to minimize gridlock delay.`
+      });
+    }
+  });
+
+  // Serve Live Real-Time Push Events via standard JSON poll or simple events queue
+  app.get("/api/city/live-events", (req, res) => {
+    res.json(liveEvents);
+  });
+
+  // Clear events endpoint for cleanup
+  app.post("/api/city/clear-events", (req, res) => {
+    liveEvents = [];
+    res.json({ success: true });
+  });
+
+  // Mount Vite middleware in development, or serve production static assets
+  if (process.env.NODE_ENV !== "production") {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: "spa",
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), "dist");
+    app.use(express.static(distPath));
+    app.get("*", (req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
+    });
+  }
+
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Smart City Digital Twin Server listening on port ${PORT}`);
+  });
+}
+
+startServer();

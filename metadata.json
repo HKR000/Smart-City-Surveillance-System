@@ -1,0 +1,6 @@
+{
+  "name": "Smart City Digital Twin",
+  "description": "AI-Powered Smart City Digital Twin and emergency command center dashboard featuring real-time incident pipelines, 3D simulation, neural routing, and CityGPT copilot.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
