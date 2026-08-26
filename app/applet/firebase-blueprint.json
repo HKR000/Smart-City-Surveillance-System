@@ -1,0 +1,130 @@
+{
+  "project_id": "composed-cacao-09v0l",
+  "collections": [
+    {
+      "name": "incidents",
+      "description": "Smart city incidents like traffic, fire, medical emergencies.",
+      "fields": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Type of the incident"
+        },
+        {
+          "name": "severity",
+          "type": "string",
+          "description": "Severity level (Low, Medium, High, Critical)"
+        },
+        {
+          "name": "location",
+          "type": "map",
+          "description": "Lat and lng coordinates"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "description": "Current status (Active, Resolved, etc.)"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "description": "Detailed description"
+        },
+        {
+          "name": "timestamp",
+          "type": "timestamp",
+          "description": "Time the incident occurred"
+        },
+        {
+          "name": "reportingSource",
+          "type": "string",
+          "description": "Source of the report"
+        },
+        {
+          "name": "confidence",
+          "type": "number",
+          "description": "Confidence level of AI detection"
+        }
+      ],
+      "access_control": {
+        "read": "Authenticated users can read",
+        "write": "Authenticated users can create and update"
+      }
+    },
+    {
+      "name": "sensors",
+      "description": "IoT sensors deployed in the city",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Sensor name"
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Type of sensor"
+        },
+        {
+          "name": "location",
+          "type": "map",
+          "description": "Lat and lng coordinates"
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "description": "Current reading value"
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "description": "Measurement unit"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "description": "Status of the sensor"
+        },
+        {
+          "name": "timestamp",
+          "type": "timestamp",
+          "description": "Last update time"
+        }
+      ],
+      "access_control": {
+        "read": "Authenticated users can read",
+        "write": "Only admin/backend can write (for now, authenticated users to simulate data)"
+      }
+    },
+    {
+      "name": "drones",
+      "description": "City drones for surveillance",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Drone name"
+        },
+        {
+          "name": "location",
+          "type": "map",
+          "description": "Current location"
+        },
+        {
+          "name": "battery",
+          "type": "number",
+          "description": "Battery percentage"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "description": "Current status"
+        }
+      ],
+      "access_control": {
+        "read": "Authenticated users can read",
+        "write": "Authenticated users can write"
+      }
+    }
+  ]
+}

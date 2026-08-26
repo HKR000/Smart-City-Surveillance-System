@@ -6,7 +6,7 @@ interface Message {
   text: string;
 }
 
-export default function CityGPT() {
+export default function CityGPT({ cityState }: { cityState?: any }) {
   const [showInfo, setShowInfo] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -40,7 +40,7 @@ export default function CityGPT() {
       const response = await fetch("/api/gemini/copilot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: textToSend }),
+        body: JSON.stringify({ message: textToSend, cityState }),
       });
       
       if (!response.ok) {

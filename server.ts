@@ -2,6 +2,10 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
+import helmet from "helmet";
+import cors from "cors";
+import rateLimit from "express-rate-limit";
+import hpp from "hpp";
 import dotenv from "dotenv";
 import {
   CityState,
@@ -76,7 +80,7 @@ const initialStations: EmergencyStation[] = [
   },
   {
     id: "HOSP-2",
-    name: "Indogulf Hospital (Sec-62)",
+    name: "Kailash Hospital (Govt Empaneled, Sec-27)",
     type: "Hospital",
     location: { lat: 28.6215, lng: 77.3695 },
     availableVehicles: 3,
@@ -178,7 +182,7 @@ const initialRoads: RoadSegment[] = [
 const initialSensors: IoTSensor[] = [
   {
     id: "SENS-1",
-    name: "Model Town Underpass Hydrometer",
+    name: "NH-24 Underpass Hydrometer (Noida Authority)",
     type: "WaterLevel",
     location: { lat: 28.6335, lng: 77.3600 },
     value: 0.12,
@@ -188,7 +192,7 @@ const initialSensors: IoTSensor[] = [
   },
   {
     id: "SENS-2",
-    name: "Sec-62 Metro US-AQI Node",
+    name: "UPPCB Air Quality Station (Sector-62)",
     type: "AirQuality",
     location: { lat: 28.6212, lng: 77.3621 },
     value: 158,
@@ -240,7 +244,7 @@ const initialIntersections: SignalIntersection[] = [
   },
   {
     id: "INT-2",
-    name: "Fortis Hospital T-Point",
+    name: "Fortis Hospital Crossing (UP Police Traffic)",
     location: { lat: 28.6245, lng: 77.3780 },
     state: "RED",
     laneQueues: { north: 4, south: 6, east: 5, west: 3 },
@@ -279,7 +283,7 @@ const initialIntersections: SignalIntersection[] = [
 const initialDrones: Drone[] = [
   {
     id: "DRONE-1",
-    name: "Hawk-Eye Alpha",
+    name: "Noida Police Drone Squad Alpha",
     location: { lat: 28.6315, lng: 77.3621 }, // Fire station HQ
     battery: 98,
     status: "Standby",
@@ -289,7 +293,7 @@ const initialDrones: Drone[] = [
   },
   {
     id: "DRONE-2",
-    name: "SkyGuard Beta",
+    name: "UP Traffic Police Drone Beta",
     location: { lat: 28.6274, lng: 77.3813 }, // Metro station base
     battery: 100,
     status: "Standby",
@@ -761,7 +765,29 @@ const phoneCamSessions: Record<string, PhoneCamSession> = {};
 
 async function startServer() {
   const app = express();
+  app.set("trust proxy", 1);
   const PORT = 3000;
+  // SECURITY HARDENING MIDDLEWARES
+  app.use(helmet({
+    contentSecurityPolicy: false, // Disabled for Vite/iframe preview dev environment
+    crossOriginEmbedderPolicy: false
+  }));
+  app.use(cors());
+  
+  // Rate limiting for API to prevent brute force / DDoS
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 200, // Limit each IP to 200 requests per windowMs
+    message: { error: "Too many requests from this IP, please try again after 15 minutes." },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+  app.use("/api/", apiLimiter);
+
+  app.use(express.json({ limit: "10mb" })); // Limit payload size to 10mb for image uploads
+  app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+  app.use(hpp()); // Prevent HTTP Parameter Pollution
+
 
   // Run the free real-time API sync on boot-up and every 60 seconds
   updateRealTimeStats().catch(err => console.error("Initial real-time fetch failed:", err));
@@ -770,7 +796,7 @@ async function startServer() {
   }, 60000);
 
   // JSON Middleware for maps/RAG configurations
-  app.use(express.json({ limit: "15mb" }));
+  
 
   // API: Get Full Current City Twin State
   app.get("/api/city/state", (req, res) => {
@@ -853,7 +879,7 @@ async function startServer() {
         }, { text: promptText }];
 
         const result = await gemini.models.generateContent({
-          model: "gemini-3.5-flash",
+          model: "gemini-3.6-flash",
           contents,
           config: {
             responseMimeType: "application/json",
@@ -1056,7 +1082,7 @@ async function startServer() {
         contents.push({ text: promptText });
 
         const result = await gemini.models.generateContent({
-          model: "gemini-3.5-flash",
+          model: "gemini-3.6-flash",
           contents,
           config: {
             responseMimeType: "application/json",
@@ -1338,7 +1364,7 @@ async function startServer() {
         contents.push({ text: promptText });
 
         const result = await gemini.models.generateContent({
-          model: "gemini-3.5-flash",
+          model: "gemini-3.6-flash",
           contents,
           config: {
             responseMimeType: "application/json",
@@ -1489,7 +1515,8 @@ async function startServer() {
 
   // API: CityGPT Copilot (Gemini RAG + Explainable Routing)
   app.post("/api/gemini/copilot", async (req, res) => {
-    const { message, chatHistory } = req.body;
+    const { message, chatHistory, cityState: clientCityState } = req.body;
+    const currentState = clientCityState || cityState;
 
     if (!message) {
       return res.status(400).json({ error: "Message is required" });
@@ -1498,21 +1525,29 @@ async function startServer() {
     const gemini = getGeminiClient();
 
     // Context preparation: RAG manuals + Live Digital Twin state
-    const incidentContext = cityState.incidents
+    const incidentContext = currentState.incidents
       .map(
         (i) =>
           `- Incident ${i.id}: Type ${i.type}, Severity ${i.severity}, Location (Lat: ${i.location.lat}, Lng: ${i.location.lng}), Status: ${i.status}, Description: "${i.description}"`
       )
       .join("\n");
 
-    const sensorContext = cityState.sensors
+    const sensorContext = currentState.sensors
       .map((s) => `- Sensor ${s.id} (${s.name}): Value ${s.value} ${s.unit}, Status: ${s.status}`)
       .join("\n");
 
-    const roadContext = cityState.roads
+    const roadContext = currentState.roads
       .map((r) => `- Road ${r.id} (${r.name}): Congestion ${r.congestion}%, Current Avg Speed ${r.currentSpeed} km/h`)
       .join("\n");
 
+    const droneContext = currentState.drones
+      .map(d => `- Drone ${d.name} (${d.status}): Battery ${d.battery}%`)
+      .join("\n");
+    const cctvContext = (cityState.cctvCameras || [])
+      .map(c => `- Camera ${c.name} (${c.status}): Traffic ${c.congestionLevel}`)
+      .join("\n");
+    const weatherContext = `Temp: ${cityState.weather.temp}°C, Wind: ${cityState.weather.windSpeed} km/h ${cityState.weather.windDirection}`;
+    
     const systemInstruction = `
       You are CityGPT, the intelligent Copilot for the Metropolis Twin (Sector 62 Noida & NH-24 Core).
       You have access to the city policies, emergency manuals, SOPs, and live telemetry data.
@@ -1526,6 +1561,13 @@ async function startServer() {
       
       [Traffic Nodes]:
       ${roadContext}
+      
+      [Drones & Cameras]:
+      ${droneContext}
+      ${cctvContext}
+      
+      [Weather]:
+      ${weatherContext}
       
       === STANDARD OPERATING PROCEDURES (RAG KNOWLEDGE) ===
       - SOP-FIRE: Fire detected combined with Wind > 10m/s requires dispatch of 3 core tenders + Alpha drone.
@@ -1545,7 +1587,7 @@ async function startServer() {
       try {
         console.log(`Querying CityGPT for: "${message}"`);
         const result = await gemini.models.generateContent({
-          model: "gemini-3.5-flash",
+          model: "gemini-3.6-flash",
           contents: message,
           config: {
             systemInstruction,
@@ -1556,7 +1598,7 @@ async function startServer() {
       } catch (e: any) {
         console.error("CityGPT Gemini call failed, using simulation:", e);
         res.json({ text: `[Simulated CityGPT] Call failed due to API limitations. Local fallback:
-        - Active Incidents monitored: ${cityState.incidents.length}
+        - Active Incidents monitored: ${currentState.incidents.length}
         - Current weather stands at ${cityState.weather.temp}°C, Wind ${cityState.weather.windSpeed} km/h ${cityState.weather.windDirection}.
         - NH-24 current flow is steady at 75km/h.` });
       }
@@ -1571,6 +1613,29 @@ Here is the status calculated from local rules:
 * **RL Traffic Signal Optimization:** Signal intersections INT-1 and INT-3 are active. Running PPO (Proximal Policy Optimization) reinforcement loop to minimize gridlock delay.`
       });
     }
+  });
+
+  // API: Citizen Incident Report Upload
+  app.post("/api/city/citizen-report", (req, res) => {
+    const { type, severity, description, lat, lng, imageBase64, isVideo } = req.body;
+    
+    const newInc: Incident = {
+      id: "INC-" + Math.floor(Math.random() * 1000),
+      type: type || "Traffic Accident",
+      severity: severity || "Medium",
+      location: { lat: lat || 28.625, lng: lng || 77.375 },
+      status: "Active",
+      description: description || "Reported by citizen via portal.",
+      timestamp: new Date().toISOString(),
+      reportingSource: "Citizen SOS",
+      confidence: 85,
+      imageUrl: imageBase64,
+    };
+    
+    cityState.incidents.push(newInc);
+    pushEvent("INCIDENT_REPORTED", { incidentId: newInc.id, isVideo: !!isVideo });
+    
+    res.json({ message: "Report uploaded successfully. Emergency services notified.", incident: newInc });
   });
 
   // Serve Live Real-Time Push Events via standard JSON poll or simple events queue

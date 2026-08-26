@@ -25,8 +25,10 @@ import {
 
 interface SmartCitizenPortalProps {
   language: "en" | "hi";
-  onAddIncident?: (type: string, desc: string, lat: number, lng: number) => void;
+  onAddIncident?: (type: string, desc: string, lat: number, lng: number, imageBase64?: string) => void;
   addAuditLog?: (type: "INFO" | "WARNING" | "CRITICAL" | "ACTION", message: string) => void;
+  onSubmitRequest?: (serviceId: string, details: any) => void;
+  citizenRequests?: any[];
 }
 
 interface CitizenService {
@@ -39,9 +41,60 @@ interface CitizenService {
   color: string;
 }
 
+
+const renderIntegrationGuide = (serviceId: string) => {
+  let requiredApis = [];
+  let available = [];
+  
+  if (serviceId === "report-issue" || serviceId === "emergency-sos") {
+    available = ["Saved to Firebase Cloud Firestore", "Incident Broadcasted to Admin Real-time Twin"];
+    requiredApis = ["Integration with City 311 / CRM Ticketing API", "WhatsApp Business API for Citizen Updates"];
+  } else if (serviceId === "pay-bills") {
+    available = ["Saved to Firebase Cloud Firestore", "Mock Calculation Engine"];
+    requiredApis = ["Bharat Bill Payment System (BBPS) API", "Razorpay / Stripe Payment Gateway SDK"];
+  } else if (serviceId === "book-appointment") {
+    available = ["Saved to Firebase Cloud Firestore"];
+    requiredApis = ["NIC e-District UP API", "Departmental Calendar Sync API"];
+  } else if (serviceId === "apply-schemes") {
+    available = ["Saved to Firebase Cloud Firestore"];
+    requiredApis = ["Aadhaar eKYC API", "Direct Benefit Transfer (DBT) API Integration"];
+  } else if (serviceId === "request-certificates") {
+    available = ["Saved to Firebase Cloud Firestore"];
+    requiredApis = ["IGRS UP / eNagarSewa Certificate Generation API", "DigiLocker Integration API"];
+  } else {
+    return null;
+  }
+
+  return (
+    <div className="mt-6 text-left border border-blue-500/20 bg-blue-500/5 rounded-xl p-4">
+      <div className="flex items-center gap-2 mb-3">
+        <Bot className="w-4 h-4 text-blue-400" />
+        <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">Developer Real-World Integration Guide</span>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <span className="text-[10px] text-emerald-400 font-mono uppercase block mb-1">✓ Currently Implemented (Preview)</span>
+          <ul className="text-xs text-emerald-100/70 list-disc pl-4 space-y-1">
+            {available.map((item, idx) => <li key={idx}>{item}</li>)}
+          </ul>
+        </div>
+        <div>
+          <span className="text-[10px] text-amber-400 font-mono uppercase block mb-1">⚠️ Required for Production</span>
+          <ul className="text-xs text-amber-100/70 list-disc pl-4 space-y-1">
+            {requiredApis.map((item, idx) => <li key={idx}>{item}</li>)}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export default function SmartCitizenPortal({ 
   language, 
   onAddIncident,
+  onSubmitRequest,
+  citizenRequests = [],
   addAuditLog
 }: SmartCitizenPortalProps) {
   const isHindi = language === "hi";
@@ -51,7 +104,8 @@ export default function SmartCitizenPortal({
 
   // Input States for Workflows
   const [issueType, setIssueType] = useState("Traffic Accident");
-  const [issueDesc, setIssueDesc] = useState("");
+    const [issueDesc, setIssueDesc] = useState("");
+  const [mediaFile, setMediaFile] = useState<string | null>(null);
   const [issueLoc, setIssueLoc] = useState("Sector 62, Spine Road");
   const [billType, setBillType] = useState("Electricity");
   const [billAmount, setBillAmount] = useState("1,450");
@@ -197,23 +251,44 @@ export default function SmartCitizenPortal({
     setActiveStep(prev => prev - 1);
   };
 
+    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setMediaFile(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleWorkflowSubmit = () => {
-    // Perform custom dispatch or state modification based on workflow type
-    if (selectedService?.id === "report-issue" || selectedService?.id === "emergency-sos") {
+    if (!selectedService) return;
+
+    if (selectedService.id === "report-issue" || selectedService.id === "emergency-sos") {
       if (onAddIncident) {
         onAddIncident(
-          selectedService?.id === "emergency-sos" ? "Medical Emergency" : (issueType as any),
+          selectedService.id === "emergency-sos" ? "Medical Emergency" : (issueType as any),
           issueDesc || `Reported via Citizen Portal: ${issueType} at ${issueLoc}`,
           28.6273, // Noida sector 62 coordinates
-          77.3725
+          77.3725,
+          mediaFile || undefined
         );
       }
+    } else if (selectedService.id === "pay-bills") {
+      if (onSubmitRequest) onSubmitRequest(selectedService.id, { billType, billAmount });
+    } else if (selectedService.id === "book-appointment") {
+      if (onSubmitRequest) onSubmitRequest(selectedService.id, { apptDept, apptDate });
+    } else if (selectedService.id === "apply-schemes") {
+      if (onSubmitRequest) onSubmitRequest(selectedService.id, { schemeSelected });
+    } else if (selectedService.id === "request-certificates") {
+      if (onSubmitRequest) onSubmitRequest(selectedService.id, { certType });
     }
 
     if (addAuditLog) {
       addAuditLog(
-        selectedService?.id === "emergency-sos" ? "CRITICAL" : "ACTION",
-        `Citizen successfully filed request inside '${selectedService?.titleEn}' guided module.`
+        selectedService.id === "emergency-sos" ? "CRITICAL" : "ACTION",
+        `Citizen successfully filed request inside '${selectedService.titleEn}' guided module.`
       );
     }
 
@@ -297,6 +372,43 @@ export default function SmartCitizenPortal({
         ))}
       </div>
 
+      {/* Proof of Database Reality: Live Citizen Requests */}
+      {citizenRequests && citizenRequests.length > 0 && (
+        <div className="mt-8 border border-white/10 bg-slate-900/30 rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-4 border-b border-white/10 pb-3">
+            <Activity className="w-5 h-5 text-emerald-400 animate-pulse" />
+            <h3 className="text-white font-bold text-sm font-display tracking-wide">
+              {language === "hi" ? "मेरे हालिया अनुरोध (लाइव डेटाबेस)" : "My Recent Requests (Live Database Sync)"}
+            </h3>
+            <span className="ml-auto text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/20 font-mono">
+              REAL-TIME FIRESTORE
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {citizenRequests.slice(0, 6).map((req: any) => (
+              <div key={req.id} className="bg-black/40 border border-white/5 rounded-xl p-4 flex flex-col justify-between">
+                <div>
+                  <span className="text-blue-400 text-[11px] font-mono uppercase font-bold block mb-1 tracking-wider">
+                    {req.serviceId.replace("-", " ")}
+                  </span>
+                  <p className="text-zinc-300 text-xs font-sans line-clamp-2">
+                    {req.details?.description || req.details?.billType || req.details?.schemeSelected || req.details?.certType || req.details?.apptDept || "Submission Details"}
+                  </p>
+                </div>
+                <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between">
+                  <span className="text-zinc-500 text-[10px] font-sans">
+                    {new Date(req.timestamp).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: 'short', timeStyle: 'short' })}
+                  </span>
+                  <span className="text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase">
+                    {req.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Guided Workflow Dialog Drawer */}
       <AnimatePresence>
         {selectedService && (
@@ -350,11 +462,18 @@ export default function SmartCitizenPortal({
                             onChange={(e) => setIssueType(e.target.value)}
                             className="w-full bg-black/40 border border-white/10 rounded-lg p-2 text-white focus:outline-none focus:border-blue-500/40"
                           >
-                            <option value="Traffic Accident">Traffic Accident / Collision</option>
-                            <option value="Fire">Fire / Smoke Hazard</option>
-                            <option value="Crowd Surge">Crowd Surge / Stampede Risk</option>
-                            <option value="Weather Hazard">Weather / Underpass Flooding</option>
-                            <option value="Medical Emergency">Trauma / Medical Support</option>
+                            <optgroup label="Noida Authority (Civic)" className="bg-[#12131a]">
+                              <option value="Road Damage">Potholes / Road Damage (Sector Roads)</option>
+                              <option value="Streetlight">Streetlight Malfunction</option>
+                              <option value="Sanitation">Garbage Dump / Sanitation (Swachh Noida)</option>
+                              <option value="Encroachment">Public Land Encroachment</option>
+                            </optgroup>
+                            <optgroup label="Emergency & Police (112 / 108)" className="bg-[#12131a]">
+                              <option value="Traffic Accident">Traffic Accident / NH-24 Collision</option>
+                              <option value="Fire">Fire / Smoke Hazard</option>
+                              <option value="Medical Emergency">Trauma / Medical Support</option>
+                              <option value="Law & Order">Law & Order Disturbance</option>
+                            </optgroup>
                           </select>
                         </div>
                         <div>
@@ -366,6 +485,16 @@ export default function SmartCitizenPortal({
                             onChange={(e) => setIssueDesc(e.target.value)}
                             className="w-full bg-black/40 border border-white/10 rounded-lg p-2 text-white font-sans focus:outline-none focus:border-blue-500/40 text-xs"
                           />
+                        </div>
+                        <div>
+                          <label className="text-zinc-500 text-[10px] uppercase block mb-1">Upload Media (Image/Video max 5MB)</label>
+                          <input 
+                            type="file" 
+                            accept="image/*,video/*"
+                            onChange={handleFileUpload}
+                            className="w-full bg-black/40 border border-white/10 rounded-lg p-2 text-zinc-400 font-sans focus:outline-none focus:border-blue-500/40 text-xs"
+                          />
+                          {mediaFile && <span className="text-emerald-400 text-[10px] block mt-1">Media attached successfully</span>}
                         </div>
                         <div>
                           <label className="text-zinc-500 text-[10px] uppercase block mb-1">Geographical Zone</label>
@@ -389,9 +518,10 @@ export default function SmartCitizenPortal({
                             onChange={(e) => setBillType(e.target.value)}
                             className="w-full bg-black/40 border border-white/10 rounded-lg p-2 text-white"
                           >
-                            <option value="Electricity">UPPCL Electricity Grid</option>
-                            <option value="Water Supply">Municipal Water Sewage Flow</option>
-                            <option value="Gas Grid">PNG Pipeline Supply</option>
+                            <option value="PVVNL">PVVNL - Pashchimanchal Vidyut Vitran (Electricity)</option>
+                            <option value="Jal Board">Noida Jal Board (Water & Sewage)</option>
+                            <option value="IGL">IGL - Indraprastha Gas Limited (PNG)</option>
+                            <option value="Property Tax">Noida Authority Property Tax</option>
                           </select>
                         </div>
                         <div>
@@ -437,9 +567,10 @@ export default function SmartCitizenPortal({
                             onChange={(e) => setApptDept(e.target.value)}
                             className="w-full bg-black/40 border border-white/10 rounded-lg p-2 text-white"
                           >
-                            <option value="Urban Planning">Urban Planning & Spatial Twin Division</option>
-                            <option value="Police Dispatch">Noida Sec-62 Police HQ</option>
-                            <option value="Registry">Land & Revenue Certification</option>
+                            <option value="Authority">Noida Authority, Sec-6 (Urban Planning)</option>
+                            <option value="Police">Police Commissionerate, Sec-108</option>
+                            <option value="Sub-Registrar">Sub-Registrar Office, Sec-33 (Property)</option>
+                            <option value="ARTO">ARTO Office, Sec-32 (Driving License/Vehicle)</option>
                           </select>
                         </div>
                         <div>
@@ -464,9 +595,10 @@ export default function SmartCitizenPortal({
                             onChange={(e) => setSchemeSelected(e.target.value)}
                             className="w-full bg-black/40 border border-white/10 rounded-lg p-2 text-white"
                           >
-                            <option value="Solar Rooftop Subsidy">Pradhan Mantri Solar Rooftop Grid (40% Grant)</option>
-                            <option value="Rainwater Grid Mandate">Water Harvesting Infrastructure Bonus</option>
-                            <option value="Digital Noida Literacy">Youth Tech Skill & Coding Fellowship</option>
+                            <option value="PM Surya Ghar">PM Surya Ghar Muft Bijli Yojana</option>
+                            <option value="Abhyudaya">UP Mukhyamantri Abhyudaya Yojana (Free Coaching)</option>
+                            <option value="PMJAY">Ayushman Bharat - PMJAY (Health Coverage)</option>
+                            <option value="Noida EV Subsidy">UP EV Manufacturing & Mobility Policy Subsidy</option>
                           </select>
                         </div>
                         <div className="bg-[#12131a] rounded-lg p-3 text-zinc-400 text-[11px] font-sans">
@@ -485,9 +617,10 @@ export default function SmartCitizenPortal({
                             onChange={(e) => setCertType(e.target.value)}
                             className="w-full bg-black/40 border border-white/10 rounded-lg p-2 text-white"
                           >
-                            <option value="Birth Certificate">Birth Registration Certificate</option>
-                            <option value="Marriage File">Marriage License Document</option>
-                            <option value="Commercial License">Zoning Compliant Trade Permit</option>
+                            <option value="Birth/Death">Birth / Death Certificate (UP eNagarSewa)</option>
+                            <option value="eDistrict">Income / Caste / Domicile (e-District UP)</option>
+                            <option value="Marriage">Marriage Registration (IGRS UP)</option>
+                            <option value="Trade License">Trade License (Noida Authority)</option>
                           </select>
                         </div>
                       </div>
@@ -572,8 +705,9 @@ export default function SmartCitizenPortal({
                     <p className="text-zinc-400 text-xs font-sans max-w-sm mx-auto leading-relaxed">
                       {isHindi 
                         ? "आपका सुरक्षा शिकायत या भुगतान अनुरोध नोड सफलतापूर्वक नगर पालिका बही में दर्ज किया गया है।" 
-                        : "Your municipal action is fully validated, signed with a cryptographic ledger hash, and dispatched to Sector 62 response authorities."}
+                        : "Your municipal action is fully validated and saved to the Cloud Database."}
                     </p>
+                    {renderIntegrationGuide(selectedService.id)}
                   </motion.div>
                 )}
               </div>
