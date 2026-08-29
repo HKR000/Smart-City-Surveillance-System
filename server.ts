@@ -639,7 +639,7 @@ async function updateRealTimeStats() {
 
   // 1. Fetch live weather for Noida Sector 62 (28.6273, 77.3725)
   try {
-    const weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=28.6273&longitude=77.3725&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weather_code";
+    const weatherUrl = "http://api.open-meteo.com/v1/forecast?latitude=28.6273&longitude=77.3725&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weather_code";
     const weatherRes = await fetch(weatherUrl);
     if (weatherRes.ok) {
       const weatherData = await weatherRes.json();
@@ -681,7 +681,7 @@ async function updateRealTimeStats() {
 
   // 2. Fetch live Air Quality for Noida Sector 62
   try {
-    const aqiUrl = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=28.6273&longitude=77.3725&current=us_aqi,pm2_5,pm10";
+    const aqiUrl = "http://air-quality-api.open-meteo.com/v1/air-quality?latitude=28.6273&longitude=77.3725&current=us_aqi,pm2_5,pm10";
     const aqiRes = await fetch(aqiUrl);
     if (aqiRes.ok) {
       const aqiData = await aqiRes.json();
@@ -715,7 +715,7 @@ async function updateRealTimeStats() {
   for (const road of cityState.roads) {
     try {
       const coordsString = road.coordinates.map(pt => `${pt.lng},${pt.lat}`).join(";");
-      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordsString}?overview=false`;
+      const osrmUrl = `http://router.project-osrm.org/route/v1/driving/${coordsString}?overview=false`;
       
       const osrmRes = await fetch(osrmUrl);
       if (osrmRes.ok) {
@@ -797,6 +797,13 @@ async function startServer() {
 
   // JSON Middleware for maps/RAG configurations
   
+
+  // API: Public Config for Client Secrets
+  app.get("/api/config", (req, res) => {
+    res.json({
+      googleMapsApiKey: process.env.GOOGLE_MAPS_PLATFORM_KEY || ""
+    });
+  });
 
   // API: Get Full Current City Twin State
   app.get("/api/city/state", (req, res) => {

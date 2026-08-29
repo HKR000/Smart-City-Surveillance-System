@@ -3,13 +3,6 @@ import L from "leaflet";
 import { APIProvider, Map, AdvancedMarker, useMap, InfoWindow } from "@vis.gl/react-google-maps";
 import { CityState, Location, Incident, IoTSensor, EmergencyStation, Drone } from "../types";
 
-// Get API Key and validity status
-const API_KEY =
-  process.env.GOOGLE_MAPS_PLATFORM_KEY ||
-  (import.meta as any).env?.VITE_GOOGLE_MAPS_PLATFORM_KEY ||
-  (globalThis as any).GOOGLE_MAPS_PLATFORM_KEY ||
-  "";
-const hasValidKey = Boolean(API_KEY) && API_KEY !== "YOUR_API_KEY" && API_KEY.trim() !== "";
 
 // Google Maps Custom Components
 function TrafficLayer() {
@@ -252,6 +245,27 @@ export default function CityMap({
   spatialQueryResult,
   setSpatialQueryResult,
 }: CityMapProps) {
+  const [apiKey, setApiKey] = useState("");
+  const [hasValidKey, setHasValidKey] = useState(false);
+  const [isConfigLoaded, setIsConfigLoaded] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/config")
+      .then(r => r.json())
+      .then(data => {
+        const key = data.googleMapsApiKey || "";
+        setApiKey(key);
+        const isValid = Boolean(key) && key !== "YOUR_API_KEY" && key.trim() !== "";
+        setHasValidKey(isValid);
+        setMapMode(isValid ? "google" : "leaflet");
+        setIsConfigLoaded(true);
+      })
+      .catch(e => {
+        console.error("Failed to load config", e);
+        setIsConfigLoaded(true);
+      });
+  }, []);
+
   const mapRef = useRef<HTMLDivElement>(null);
   const leafletMapInstance = useRef<L.Map | null>(null);
   const queryCircleLayer = useRef<L.Circle | null>(null);
@@ -260,7 +274,7 @@ export default function CityMap({
   const [spatialQueryType, setSpatialQueryType] = useState<"NEAREST_STATION" | "INCIDENTS_WITHIN_RADIUS">("INCIDENTS_WITHIN_RADIUS");
   
   // Map Provider View Selection
-  const [mapMode, setMapMode] = useState<"google" | "leaflet">(hasValidKey ? "google" : "leaflet");
+  const [mapMode, setMapMode] = useState<"google" | "leaflet">("leaflet");
   const [showApiKeySetup, setShowApiKeySetup] = useState(false);
   const [activePopup, setActivePopup] = useState<{ type: string; id: string } | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -499,6 +513,17 @@ export default function CityMap({
     }
   }, [spatialQueryCenter, radiusMeters, spatialQueryType]);
 
+  if (!isConfigLoaded) {
+    return (
+      <div className="w-full h-full min-h-[380px] bg-slate-900 rounded-xl border border-white/5 overflow-hidden flex flex-col justify-center items-center">
+        <div className="text-zinc-400 font-mono text-xs flex flex-col items-center">
+          <span className="w-6 h-6 rounded-full border-2 border-blue-500 border-t-transparent animate-spin mb-4"></span>
+          <span>INITIALIZING GIS SUBSYSTEM...</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative w-full h-full min-h-[380px] rounded-xl overflow-hidden border border-zinc-800/80 bg-zinc-950 flex flex-col md:flex-row">
       
@@ -628,7 +653,7 @@ export default function CityMap({
         {/* Google Maps Container */}
         {mapMode === "google" && hasValidKey && (
           <div className="flex-1 min-h-[380px] w-full h-full">
-            <APIProvider apiKey={API_KEY} version="weekly">
+            <APIProvider apiKey={apiKey} version="weekly">
               <Map
                 defaultCenter={{ lat: 28.6273, lng: 77.3725 }}
                 defaultZoom={14}

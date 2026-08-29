@@ -120,6 +120,7 @@ export default function App() {
     null,
   );
   const [viewMode, setViewMode] = useState<"2D" | "3D">("2D");
+  const [userRole, setUserRole] = useState<"admin" | "citizen">("citizen");
   const [loading, setLoading] = useState(true);
 
   // Global Navigation Tabs
@@ -376,50 +377,58 @@ export default function App() {
       icon: <Home className="w-4 h-4" />,
       labelEn: "Home",
       labelHi: "मुख्य पृष्ठ",
+      roles: ["admin", "citizen"]
     },
     {
       id: "dashboard",
       icon: <LayoutDashboard className="w-4 h-4" />,
       labelEn: "Dashboard",
       labelHi: "डैशबोर्ड",
+      roles: ["admin"]
     },
     {
       id: "map",
       icon: <Map className="w-4 h-4" />,
       labelEn: "City Map",
       labelHi: "शहर का नक्शा",
+      roles: ["admin"]
     },
     {
       id: "services",
       icon: <Layers className="w-4 h-4" />,
       labelEn: "Services",
       labelHi: "सेवाएं",
+      roles: ["admin"]
     },
     {
       id: "analytics",
       icon: <Activity className="w-4 h-4" />,
       labelEn: "Analytics",
       labelHi: "विश्लेषण",
+      roles: ["admin"]
     },
     {
       id: "citizen-portal",
       icon: <Users className="w-4 h-4" />,
       labelEn: "Citizen Portal",
       labelHi: "नागरिक पोर्टल",
+      roles: ["admin", "citizen"]
     },
     {
       id: "ai-assistant",
       icon: <Bot className="w-4 h-4" />,
       labelEn: "AI Assistant",
       labelHi: "एआई सहायक",
+      roles: ["admin", "citizen"]
     },
     {
       id: "phone-camera",
       icon: <Smartphone className="w-4 h-4" />,
       labelEn: "Mobile AI Cam",
       labelHi: "एआई मोबाइल कैमरा",
+      roles: ["admin"]
     },
-  ];
+  ].filter(tab => tab.roles.includes(userRole));
 
   const bottomTabs = [
     {
@@ -427,20 +436,23 @@ export default function App() {
       icon: <Info className="w-4 h-4" />,
       labelEn: "About",
       labelHi: "के बारे में",
+      roles: ["admin", "citizen"]
     },
     {
       id: "contact",
       icon: <Phone className="w-4 h-4" />,
       labelEn: "Contact",
       labelHi: "संपर्क",
+      roles: ["admin", "citizen"]
     },
     {
       id: "profile",
       icon: <Settings className="w-4 h-4" />,
       labelEn: "Profile",
       labelHi: "प्रोफ़ाइल",
+      roles: ["admin"]
     },
-  ];
+  ].filter(tab => tab.roles.includes(userRole));
 
   return (
     <div
@@ -608,6 +620,26 @@ export default function App() {
               </button>
             </div>
 
+            {/* Role Toggle Switch */}
+            <div className="bg-[#0b0c10] border border-white/10 rounded-lg p-0.5 flex items-center shrink-0 mr-2">
+              <button
+                onClick={() => setUserRole("citizen")}
+                className={`px-2 py-1 rounded text-[9px] font-mono font-extrabold transition-all cursor-pointer ${
+                  userRole === "citizen" ? "bg-emerald-600 text-white" : "text-zinc-500"
+                }`}
+              >
+                CITIZEN
+              </button>
+              <button
+                onClick={() => setUserRole("admin")}
+                className={`px-2 py-1 rounded text-[9px] font-mono font-extrabold transition-all cursor-pointer ${
+                  userRole === "admin" ? "bg-red-600 text-white" : "text-zinc-500"
+                }`}
+              >
+                ADMIN
+              </button>
+            </div>
+
             {/* Notifications Trigger */}
             <button
               onClick={() => setShowNotifications(!showNotifications)}
@@ -643,35 +675,37 @@ export default function App() {
         </header>
 
         {/* 3. SUB-BAR: METRIC LEDGERS */}
-        <div className="bg-[#070a14] border-b border-white/5 py-2.5 px-4 md:px-6 flex items-center justify-end gap-4 font-mono text-[11px] text-zinc-400 shrink-0">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/5">
-              <Clock className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
-              <span className="text-white font-bold">
-                {timeStr || "00:00:00"}
-              </span>
-            </div>
+        {userRole === "admin" && (
+          <div className="bg-[#070a14] border-b border-white/5 py-2.5 px-4 md:px-6 flex items-center justify-end gap-4 font-mono text-[11px] text-zinc-400 shrink-0">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/5">
+                <Clock className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+                <span className="text-white font-bold">
+                  {timeStr || "00:00:00"}
+                </span>
+              </div>
 
-            <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/5">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-              <span>
-                ALERTS:{" "}
-                <strong className="text-white">{activeIncidents.length}</strong>
-              </span>
-            </div>
+              <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/5">
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                <span>
+                  ALERTS:{" "}
+                  <strong className="text-white">{activeIncidents.length}</strong>
+                </span>
+              </div>
 
-            <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/5">
-              <CloudSun className="w-3.5 h-3.5 text-amber-400" />
-              <span>{cityState.weather.temp}°C Sunny</span>
+              <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-lg border border-white/5">
+                <CloudSun className="w-3.5 h-3.5 text-amber-400" />
+                <span>{cityState.weather.temp}°C Sunny</span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* 4. MAIN WORKSPACE */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-8 w-full flex flex-col relative bg-transparent scrollbar-hide">
           {/* VIEW 1: HOME PAGE */}
           {activeTab === "home" && (
-            <SmartHome onNavigate={handleTabChange} language={language} />
+            <SmartHome onNavigate={handleTabChange} language={language} userRole={userRole} />
           )}
 
           {/* VIEW 2: DASHBOARD */}
