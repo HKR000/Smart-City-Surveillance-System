@@ -247,7 +247,7 @@ export default function ReportDrawer({ onSuccess, spatialQueryCenter }: ReportDr
 
           {/* Row 4: Drag & Drop File Upload */}
           <div className="flex flex-col gap-1 text-[10px] font-mono text-slate-400">
-            <label>CCTV SNAPSHOT / CAMERA FEED (IMAGE)</label>
+            <label>ON-SPOT EVIDENCE SNAPSHOT / CITIZEN CAMERA (IMAGE)</label>
             <div
               onDragEnter={handleDrag}
               onDragOver={handleDrag}

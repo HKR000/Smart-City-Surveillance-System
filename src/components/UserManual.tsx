@@ -90,14 +90,14 @@ export default function UserManual({ language }: UserManualProps) {
     {
       id: "cctv-wall",
       category: "surveillance",
-      titleEn: "3. Neural CCTV Camera Wall Operations",
-      titleHi: "3. न्यूरल सीसीटीवी कैमरा वॉल संचालन",
+      titleEn: "3. Citizen On-Spot Video Evidence Operations",
+      titleHi: "3. नागरिक फील्ड वीडियो साक्ष्य संचालन",
       icon: <Cpu className="w-5 h-5 text-teal-400" />,
       stepsEn: [
-        "Open the 'Neural CCTV Wall' page to stream live feed simulations from major Sector 62 intersections.",
-        "Each video stream leverages YOLOv11 deep-learning models to draw real-time vehicle and pedestrian bounding boxes.",
-        "Simulated heatmaps represent pedestrian density at subway gates and bus stops to evaluate over-crowding hazards.",
-        "Toggle a camera feed off/on to perform diagnostics, or isolate a camera to trigger manual override procedures."
+        "Open the 'Citizen Field Evidence' wall to inspect real-time video recordings and live mobile streams uploaded directly by citizens present on the spot.",
+        "Instead of synthetic CCTV feeds, each video stream provides 100% verified ground truth from mobile phone cameras.",
+        "AI vision algorithms inspect every citizen video frame to detect infrastructure hazards, potholes, water leaks, and traffic obstructions.",
+        "Dispatch emergency responders or drones directly to the GPS coordinates embedded in citizen video evidence."
       ],
       stepsHi: [
         "मेजर सेक्टर 62 चौराहों से लाइव सीसीटीवी फीड सिमुलेशन देखने के लिए 'न्यूरल सीसीटीवी कैमरा वॉल' पेज खोलें।",

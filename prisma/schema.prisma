@@ -1,0 +1,328 @@
+// Metropolis Smart City Surveillance & Civic Governance Platform
+// Relational Database Schema Definition
+// Production-grade normalized schema with 15 core entities, relations, constraints, and indexes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// 1. Roles Table
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique // Admin, Supervisor, Field_Worker, Dispatcher, Citizen, Surveillance_Operator
+  description String?
+  permissions String   // JSON string of granted capabilities
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+
+  @@map("roles")
+}
+
+// 2. Users Table (Municipal staff & operators)
+model User {
+  id             String           @id @default(uuid())
+  username       String           @unique
+  email          String?          @unique
+  phone          String?
+  passwordHash   String
+  roleId         String
+  role           Role             @relation(fields: [roleId], references: [id])
+  departmentId   String?
+  department     Department?      @relation(fields: [departmentId], references: [id])
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  assignedCases  CaseAssignment[] @relation("AssignedWorker")
+  dispatchedCases CaseAssignment[] @relation("DispatchedBy")
+  statusChanges  CaseStatusHistory[]
+  comments       CaseComment[]
+  evidenceUploads CaseEvidence[]
+  notifications  Notification[]
+  auditEvents    AuditEvent[]
+
+  @@index([roleId])
+  @@index([departmentId])
+  @@index([username])
+  @@map("users")
+}
+
+// 3. Citizens Table (Public reporting residents)
+model Citizen {
+  id           String    @id @default(uuid())
+  name         String
+  phone        String?   @unique
+  email        String?
+  address      String?
+  wardZoneId   String?
+  wardZone     WardZone? @relation(fields: [wardZoneId], references: [id])
+  isVerified   Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  cases        Case[]
+
+  @@index([phone])
+  @@index([wardZoneId])
+  @@map("citizens")
+}
+
+// 4. Departments Table (Municipal authorities)
+model Department {
+  id           String         @id @default(uuid())
+  code         String         @unique // NOIDA_JAL_BOARD, PWD, PVVNL, TRAFFIC_POLICE, FIRE_SERVICES, SANITATION
+  name         String
+  contactEmail String?
+  contactPhone String?
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  users        User[]
+  categories   CaseCategory[]
+  cases        Case[]
+  slaPolicies  SlaPolicy[]
+
+  @@index([code])
+  @@map("departments")
+}
+
+// 5. Wards / Administrative Zones Table
+model WardZone {
+  id           String         @id @default(uuid())
+  code         String         @unique // WARD_14, WARD_15, WARD_16, NH24_CORRIDOR
+  name         String
+  jurisdiction String         // "Noida Authority Zone 2", etc.
+  centerLat    Float
+  centerLng    Float
+  createdAt    DateTime       @default(now())
+  citizens     Citizen[]
+  cases        Case[]
+  locations    CaseLocation[]
+
+  @@index([code])
+  @@map("ward_zones")
+}
+
+// 6. Case Categories Table
+model CaseCategory {
+  id                 String      @id @default(uuid())
+  code               String      @unique // WATER_SUPPLY, ROAD_INFRA, ELECTRICAL, FIRE_SAFETY, SANITATION, TRAFFIC
+  name               String
+  departmentId       String
+  department         Department  @relation(fields: [departmentId], references: [id])
+  defaultSlaHours    Int         @default(24)
+  isActive           Boolean     @default(true)
+  cases              Case[]
+  slaPolicies        SlaPolicy[]
+
+  @@index([departmentId])
+  @@map("case_categories")
+}
+
+// 7. Core Cases Table
+model Case {
+  id                 String              @id @default(uuid())
+  caseNumber         String              @unique // e.g. CASE-2026-0101
+  title              String
+  description        String
+  categoryId         String
+  category           CaseCategory        @relation(fields: [categoryId], references: [id])
+  subcategory        String              // WaterLeakage, Pothole, CableFailure, etc.
+  severity           String              // Critical, High, Medium, Low
+  urgency            String              // Immediate, High, Normal, Low
+  status             String              // REPORTED, RECEIVED, VALIDATING, VALIDATED, TRIAGED, ASSIGNED, ACKNOWLEDGED, IN_PROGRESS, AWAITING_INFORMATION, ESCALATED, RESOLVED, AWAITING_VERIFICATION, VERIFIED, CLOSED
+  priorityScore      Int                 @default(50)
+  departmentId       String
+  department         Department          @relation(fields: [departmentId], references: [id])
+  wardZoneId         String
+  wardZone           WardZone            @relation(fields: [wardZoneId], references: [id])
+  citizenId          String?
+  citizen            Citizen?            @relation(fields: [citizenId], references: [id])
+  reporterName       String              @default("Citizen Reporter")
+  reporterPhone      String?
+  reporterRole       String              @default("Citizen")
+  reportingSource    String              @default("Citizen SOS") // CCTV, Citizen SOS, Drone Patrol, Field Worker, IoT Sensor, Social Signal
+  slaDeadline        DateTime
+  isBreached         Boolean             @default(false)
+  resolvedAt         DateTime?
+  verifiedAt         DateTime?
+  closedAt           DateTime?
+  imageUrl           String?
+  confidenceScore    Int                 @default(85)
+  sopReference       String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  location           CaseLocation?
+  statusHistory      CaseStatusHistory[]
+  assignments        CaseAssignment[]
+  evidence           CaseEvidence[]
+  comments           CaseComment[]
+  notifications      Notification[]
+
+  @@index([status, createdAt])
+  @@index([departmentId])
+  @@index([wardZoneId])
+  @@index([severity])
+  @@index([slaDeadline])
+  @@index([isBreached])
+  @@index([caseNumber])
+  @@map("cases")
+}
+
+// 8. Case Locations Table (1:1 with Case)
+model CaseLocation {
+  id          String    @id @default(uuid())
+  caseId      String    @unique
+  case        Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  lat         Float
+  lng         Float
+  address     String
+  landmark    String?
+  wardZoneId  String?
+  wardZone    WardZone? @relation(fields: [wardZoneId], references: [id])
+
+  @@index([caseId])
+  @@index([wardZoneId])
+  @@map("case_locations")
+}
+
+// 9. Case Status History Table (Immutable lifecycle audit log)
+model CaseStatusHistory {
+  id          String   @id @default(uuid())
+  caseId      String
+  case        Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  fromStatus  String?
+  toStatus    String
+  changedById String?
+  changedBy   User?    @relation(fields: [changedById], references: [id])
+  changedByName String @default("System")
+  changedByRole String @default("System")
+  reason      String?
+  metadata    String?  // JSON metadata (e.g. coordinates, metrics, verification details)
+  createdAt   DateTime @default(now())
+
+  @@index([caseId, createdAt])
+  @@map("case_status_history")
+}
+
+// 10. Case Assignments Table (Field dispatch and authority delegation)
+model CaseAssignment {
+  id                 String    @id @default(uuid())
+  caseId             String
+  case               Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  assignedTeam       String    // e.g. Rapid Valve Isolation Crew Alpha
+  assignedOfficerId  String?
+  assignedOfficer    User?     @relation("AssignedWorker", fields: [assignedOfficerId], references: [id])
+  assignedOfficerName String?
+  assignedById       String?
+  assignedBy         User?     @relation("DispatchedBy", fields: [assignedById], references: [id])
+  assignedAt         DateTime  @default(now())
+  unassignedAt       DateTime?
+  status             String    @default("ACTIVE") // ACTIVE, COMPLETED, REASSIGNED, CANCELLED
+  notes              String?
+
+  @@index([caseId, status])
+  @@index([assignedOfficerId])
+  @@map("case_assignments")
+}
+
+// 11. Case Evidence Table (Photos, videos, telemetry proof)
+model CaseEvidence {
+  id           String   @id @default(uuid())
+  caseId       String
+  case         Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  mediaType    String   // photo, video, telemetry, report
+  url          String
+  caption      String?
+  hash         String?  // Cryptographic or storage hash for authenticity
+  uploadedById String?
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id])
+  uploaderName String   @default("System")
+  createdAt    DateTime @default(now())
+
+  @@index([caseId])
+  @@map("case_evidence")
+}
+
+// 12. Case Comments Table (Internal & citizen dialogue)
+model CaseComment {
+  id         String   @id @default(uuid())
+  caseId     String
+  case       Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  authorId   String?
+  author     User?    @relation(fields: [authorId], references: [id])
+  authorName String
+  authorRole String
+  isInternal Boolean  @default(false)
+  text       String
+  createdAt  DateTime @default(now())
+
+  @@index([caseId, createdAt])
+  @@map("case_comments")
+}
+
+// 13. SLA Policies Table
+model SlaPolicy {
+  id                     String        @id @default(uuid())
+  code                   String        @unique // SLA_WATER_CRIT, SLA_ROAD_HIGH, etc.
+  name                   String
+  departmentId           String
+  department             Department    @relation(fields: [departmentId], references: [id])
+  categoryId             String?
+  category               CaseCategory? @relation(fields: [categoryId], references: [id])
+  severity               String        // Critical, High, Medium, Low
+  targetResolutionHours  Int
+  warningThresholdPct    Int           @default(70)
+  atRiskThresholdPct     Int           @default(85)
+  escalationTiersJson    String        // JSON array of escalation steps
+  isActive               Boolean       @default(true)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@index([departmentId, severity])
+  @@index([code])
+  @@map("sla_policies")
+}
+
+// 14. Notifications Table (System & user alerts)
+model Notification {
+  id            String   @id @default(uuid())
+  recipientId   String?
+  recipient     User?    @relation(fields: [recipientId], references: [id])
+  recipientRole String?  // Admin, Field_Worker, Dispatcher, Citizen
+  title         String
+  message       String
+  type          String   // SLA_WARNING, SLA_BREACH, CASE_ASSIGNED, STATUS_CHANGED, EMERGENCY_ALERT
+  caseId        String?
+  case          Case?    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  isRead        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([recipientId, isRead])
+  @@index([recipientRole, isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// 15. Audit Events Table (Tamper-evident municipal accountability trail)
+model AuditEvent {
+  id          String   @id @default(uuid())
+  entityType  String   // CASE, ASSIGNMENT, SLA, USER, ROUTING
+  entityId    String
+  action      String   // CREATED, TRANSITIONED, REASSIGNED, RESOLVED, VERIFIED, ESCALATED, SLA_EVALUATED
+  actorId     String?
+  actor       User?    @relation(fields: [actorId], references: [id])
+  actorName   String
+  actorRole   String
+  detailsJson String   // Structured event context
+  timestamp   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([timestamp])
+  @@index([actorId])
+  @@map("audit_events")
+}

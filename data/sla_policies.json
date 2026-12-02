@@ -1,0 +1,329 @@
+{
+  "policies": [
+    {
+      "id": "POL-EMERGENCY-LIFE-SAFETY",
+      "name": "Life Safety & Disaster Response SLA",
+      "description": "Critical emergency response for fire, gas leak, building collapse, major explosion",
+      "enabled": true,
+      "departmentId": "DEPT-FIRE",
+      "category": "*",
+      "severity": "Critical",
+      "jurisdiction": "*",
+      "targetResolutionHours": 1,
+      "warningThresholdPct": 50,
+      "atRiskThresholdPct": 80,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 0,
+          "escalateToRole": "EOC Incident Commander",
+          "escalateToDepartmentId": "DEPT-FIRE",
+          "notificationChannels": ["IN_APP", "RADIO_DISPATCH", "SMS"],
+          "requiresSupervisorAcknowledgment": true
+        },
+        {
+          "tier": 2,
+          "triggerOffsetMinutes": 30,
+          "escalateToRole": "Chief Fire Officer & Joint CP",
+          "escalateToDepartmentId": "DEPT-FIRE",
+          "notificationChannels": ["IN_APP", "SMS", "EMAIL"],
+          "requiresSupervisorAcknowledgment": true
+        },
+        {
+          "tier": 3,
+          "triggerOffsetMinutes": 60,
+          "escalateToRole": "District Magistrate & Municipal Commissioner",
+          "escalateToDepartmentId": "NOIDA-MUNICIPAL",
+          "notificationChannels": ["IN_APP", "SMS", "EMAIL"],
+          "requiresSupervisorAcknowledgment": true
+        }
+      ]
+    },
+    {
+      "id": "POL-WATER-TRUNK-RUPTURE",
+      "name": "Water Trunk Main & Flooding Rupture SLA",
+      "description": "High/Critical trunk water pipeline bursts and street inundation",
+      "enabled": true,
+      "departmentId": "DEPT-WATER",
+      "category": "Water Supply",
+      "severity": "Critical",
+      "jurisdiction": "*",
+      "targetResolutionHours": 2,
+      "warningThresholdPct": 60,
+      "atRiskThresholdPct": 85,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 15,
+          "escalateToRole": "Superintending Engineer (Water)",
+          "escalateToDepartmentId": "DEPT-WATER",
+          "notificationChannels": ["IN_APP", "SMS"],
+          "requiresSupervisorAcknowledgment": true
+        },
+        {
+          "tier": 2,
+          "triggerOffsetMinutes": 60,
+          "escalateToRole": "General Manager Jal Board",
+          "escalateToDepartmentId": "DEPT-WATER",
+          "notificationChannels": ["IN_APP", "SMS", "EMAIL"],
+          "requiresSupervisorAcknowledgment": true
+        }
+      ]
+    },
+    {
+      "id": "POL-WATER-STANDARD-LEAK",
+      "name": "Residential Water Leakage & Valve Repair",
+      "description": "Standard drinking water distribution and meter connection faults",
+      "enabled": true,
+      "departmentId": "DEPT-WATER",
+      "category": "Water Supply",
+      "severity": "High",
+      "jurisdiction": "*",
+      "targetResolutionHours": 6,
+      "warningThresholdPct": 70,
+      "atRiskThresholdPct": 85,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 30,
+          "escalateToRole": "Assistant Engineer Jal Board",
+          "escalateToDepartmentId": "DEPT-WATER",
+          "notificationChannels": ["IN_APP", "SMS"],
+          "requiresSupervisorAcknowledgment": false
+        },
+        {
+          "tier": 2,
+          "triggerOffsetMinutes": 120,
+          "escalateToRole": "Executive Engineer Jal Board",
+          "escalateToDepartmentId": "DEPT-WATER",
+          "notificationChannels": ["IN_APP", "EMAIL"],
+          "requiresSupervisorAcknowledgment": true
+        }
+      ]
+    },
+    {
+      "id": "POL-HIGHWAY-PAVEMENT-HAZARD",
+      "name": "Expressway & Highway Structural Hazard SLA",
+      "description": "Deep potholes, bridge joint separation, or sinkholes on National Highway 9 / Noida Expressway",
+      "enabled": true,
+      "departmentId": "DEPT-CIVIL",
+      "category": "Roads & Pavements",
+      "severity": "Critical",
+      "jurisdiction": "ZONE-4",
+      "targetResolutionHours": 4,
+      "warningThresholdPct": 65,
+      "atRiskThresholdPct": 85,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 30,
+          "escalateToRole": "Project Engineer PWD Highway Division",
+          "escalateToDepartmentId": "DEPT-CIVIL",
+          "notificationChannels": ["IN_APP", "SMS"],
+          "requiresSupervisorAcknowledgment": true
+        },
+        {
+          "tier": 2,
+          "triggerOffsetMinutes": 90,
+          "escalateToRole": "Chief Engineer Civil Infrastructure",
+          "escalateToDepartmentId": "DEPT-CIVIL",
+          "notificationChannels": ["IN_APP", "SMS", "EMAIL"],
+          "requiresSupervisorAcknowledgment": true
+        }
+      ]
+    },
+    {
+      "id": "POL-CIVIL-STANDARD-POTHOLE",
+      "name": "Sector Road Pothole & Kerb Repair SLA",
+      "description": "Internal sector road repaving and bitumen cold patching",
+      "enabled": true,
+      "departmentId": "DEPT-CIVIL",
+      "category": "Roads & Pavements",
+      "severity": "Medium",
+      "jurisdiction": "*",
+      "targetResolutionHours": 24,
+      "warningThresholdPct": 75,
+      "atRiskThresholdPct": 90,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 120,
+          "escalateToRole": "Junior Engineer Civil",
+          "escalateToDepartmentId": "DEPT-CIVIL",
+          "notificationChannels": ["IN_APP"],
+          "requiresSupervisorAcknowledgment": false
+        }
+      ]
+    },
+    {
+      "id": "POL-STREETLIGHT-NIGHT-OUTAGE",
+      "name": "Streetlight Dark Stretch & Cable Fault SLA",
+      "description": "High-priority illumination restoration on major spines and transit corridors",
+      "enabled": true,
+      "departmentId": "DEPT-ELEC",
+      "category": "Streetlights",
+      "severity": "High",
+      "jurisdiction": "*",
+      "targetResolutionHours": 4,
+      "warningThresholdPct": 65,
+      "atRiskThresholdPct": 85,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 30,
+          "escalateToRole": "Subdivisional Electrical Officer PVVNL",
+          "escalateToDepartmentId": "DEPT-ELEC",
+          "notificationChannels": ["IN_APP", "SMS"],
+          "requiresSupervisorAcknowledgment": false
+        },
+        {
+          "tier": 2,
+          "triggerOffsetMinutes": 120,
+          "escalateToRole": "Superintending Electrical Engineer",
+          "escalateToDepartmentId": "DEPT-ELEC",
+          "notificationChannels": ["IN_APP", "EMAIL"],
+          "requiresSupervisorAcknowledgment": true
+        }
+      ]
+    },
+    {
+      "id": "POL-STREETLIGHT-ROUTINE",
+      "name": "Routine Luminaire Replacement SLA",
+      "description": "Isolated fixture replacement in residential alleyways",
+      "enabled": true,
+      "departmentId": "DEPT-ELEC",
+      "category": "Streetlights",
+      "severity": "Low",
+      "jurisdiction": "*",
+      "targetResolutionHours": 18,
+      "warningThresholdPct": 75,
+      "atRiskThresholdPct": 90,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 180,
+          "escalateToRole": "Maintenance Supervisor Lighting",
+          "escalateToDepartmentId": "DEPT-ELEC",
+          "notificationChannels": ["IN_APP"],
+          "requiresSupervisorAcknowledgment": false
+        }
+      ]
+    },
+    {
+      "id": "POL-SOLID-WASTE-COMMERCIAL",
+      "name": "Commercial Market Garbage Overflow SLA",
+      "description": "Secondary compactor overflow in high-footfall commercial zones",
+      "enabled": true,
+      "departmentId": "DEPT-SANIT",
+      "category": "Garbage & Sanitation",
+      "severity": "High",
+      "jurisdiction": "ZONE-1",
+      "targetResolutionHours": 4,
+      "warningThresholdPct": 60,
+      "atRiskThresholdPct": 80,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 30,
+          "escalateToRole": "Chief Sanitary Inspector",
+          "escalateToDepartmentId": "DEPT-SANIT",
+          "notificationChannels": ["IN_APP", "SMS"],
+          "requiresSupervisorAcknowledgment": true
+        },
+        {
+          "tier": 2,
+          "triggerOffsetMinutes": 90,
+          "escalateToRole": "Director of Waste Management",
+          "escalateToDepartmentId": "DEPT-SANIT",
+          "notificationChannels": ["IN_APP", "EMAIL"],
+          "requiresSupervisorAcknowledgment": true
+        }
+      ]
+    },
+    {
+      "id": "POL-SOLID-WASTE-RESIDENTIAL",
+      "name": "Residential Waste Collection SLA",
+      "description": "Door-to-door or neighborhood bin clearance",
+      "enabled": true,
+      "departmentId": "DEPT-SANIT",
+      "category": "Garbage & Sanitation",
+      "severity": "Medium",
+      "jurisdiction": "*",
+      "targetResolutionHours": 12,
+      "warningThresholdPct": 70,
+      "atRiskThresholdPct": 85,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 60,
+          "escalateToRole": "Zonal Sanitation Officer",
+          "escalateToDepartmentId": "DEPT-SANIT",
+          "notificationChannels": ["IN_APP"],
+          "requiresSupervisorAcknowledgment": false
+        }
+      ]
+    },
+    {
+      "id": "POL-TRAFFIC-GRIDLOCK-CLEARANCE",
+      "name": "Arterial Road Gridlock & Signal Failure SLA",
+      "description": "Major junction signal controller outage causing peak-hour queue buildup",
+      "enabled": true,
+      "departmentId": "DEPT-TRAFFIC",
+      "category": "Traffic & Parking",
+      "severity": "High",
+      "jurisdiction": "*",
+      "targetResolutionHours": 2,
+      "warningThresholdPct": 50,
+      "atRiskThresholdPct": 75,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 15,
+          "escalateToRole": "Traffic Traffic Inspector (TI)",
+          "escalateToDepartmentId": "DEPT-TRAFFIC",
+          "notificationChannels": ["IN_APP", "RADIO_DISPATCH", "SMS"],
+          "requiresSupervisorAcknowledgment": true
+        },
+        {
+          "tier": 2,
+          "triggerOffsetMinutes": 45,
+          "escalateToRole": "Assistant Commissioner of Police (Traffic)",
+          "escalateToDepartmentId": "DEPT-TRAFFIC",
+          "notificationChannels": ["IN_APP", "SMS", "EMAIL"],
+          "requiresSupervisorAcknowledgment": true
+        }
+      ]
+    },
+    {
+      "id": "POL-GENERAL-MUNICIPAL-DEFAULT",
+      "name": "General Municipal Service Benchmark SLA",
+      "description": "Default city charter SLA for unclassified or medium-priority complaints",
+      "enabled": true,
+      "departmentId": "*",
+      "category": "*",
+      "severity": "*",
+      "jurisdiction": "*",
+      "targetResolutionHours": 24,
+      "warningThresholdPct": 70,
+      "atRiskThresholdPct": 85,
+      "escalationTiers": [
+        {
+          "tier": 1,
+          "triggerOffsetMinutes": 120,
+          "escalateToRole": "Public Grievance Redressal Officer",
+          "escalateToDepartmentId": "NOIDA-MUNICIPAL",
+          "notificationChannels": ["IN_APP", "EMAIL"],
+          "requiresSupervisorAcknowledgment": false
+        },
+        {
+          "tier": 2,
+          "triggerOffsetMinutes": 360,
+          "escalateToRole": "Additional Municipal Commissioner",
+          "escalateToDepartmentId": "NOIDA-MUNICIPAL",
+          "notificationChannels": ["IN_APP", "EMAIL"],
+          "requiresSupervisorAcknowledgment": true
+        }
+      ]
+    }
+  ]
+}

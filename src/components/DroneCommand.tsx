@@ -653,7 +653,7 @@ export default function DroneCommand({ cityState, onRefresh, addAuditLog }: Dron
               {/* Presets Grid */}
               <div className="space-y-2">
                 <span className="text-[10px] font-mono font-bold text-zinc-400 uppercase tracking-widest block mb-1">
-                  Ingested CCTV Camera Preset Feeds
+                  Ingested Citizen Field Video Feeds
                 </span>
                 <div className="grid grid-cols-1 gap-1.5 max-h-[140px] overflow-y-auto pr-1">
                   {presets.map((preset) => (

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
 import { 
   Building, 
@@ -13,7 +13,16 @@ import {
   Sparkles, 
   Sun, 
   Volume2, 
-  Eye 
+  Eye,
+  Users,
+  HardHat,
+  Shield,
+  Search,
+  Database,
+  CheckCircle2,
+  RefreshCw,
+  Radio,
+  Lock
 } from "lucide-react";
 
 interface AboutContactProfileProps {
@@ -37,11 +46,64 @@ export default function AboutContactProfile({
 }: AboutContactProfileProps) {
   const isHindi = language === "hi";
 
+  const roleStr = (officer?.role || "").toLowerCase();
+  const isCitizen = roleStr.includes("citizen");
+  const isFieldWorker = roleStr.includes("field");
+  const isAdmin = !isCitizen && !isFieldWorker;
+
   // Contact States
   const [msgName, setMsgName] = useState("");
   const [msgEmail, setMsgEmail] = useState("");
   const [msgBody, setMsgBody] = useState("");
   const [msgSent, setMsgSent] = useState(false);
+
+  // Registered Users Directory State (Admin clearance only)
+  const [usersList, setUsersList] = useState<any[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [userRoleFilter, setUserRoleFilter] = useState<string>("ALL");
+  const [userSearchTerm, setUserSearchTerm] = useState("");
+
+  const fetchRegisteredUsers = async () => {
+    if (!isAdmin) return;
+    setLoadingUsers(true);
+    try {
+      const token = localStorage.getItem("metropolis_auth_token");
+      const res = await fetch("/api/auth/users", {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setUsersList(data);
+      }
+    } catch (e) {
+      console.error("Failed to fetch registered users directory:", e);
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
+  useEffect(() => {
+    if (viewType === "profile" && isAdmin) {
+      fetchRegisteredUsers();
+    }
+  }, [viewType, isAdmin]);
+
+  const filteredUsers = usersList.filter(u => {
+    const roleMatches = userRoleFilter === "ALL" || 
+      (userRoleFilter === "ADMIN" && (u.role?.toLowerCase().includes("admin"))) ||
+      (userRoleFilter === "FIELD" && (u.role?.toLowerCase().includes("field"))) ||
+      (userRoleFilter === "CITIZEN" && (u.role?.toLowerCase().includes("citizen")));
+
+    const query = userSearchTerm.toLowerCase();
+    const textMatches = !userSearchTerm.trim() || 
+      u.username?.toLowerCase().includes(query) ||
+      u.name?.toLowerCase().includes(query) ||
+      u.department?.toLowerCase().includes(query) ||
+      u.team?.toLowerCase().includes(query) ||
+      u.phone?.toLowerCase().includes(query);
+
+    return roleMatches && textMatches;
+  });
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,31 +272,66 @@ export default function AboutContactProfile({
             
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">Noida Operator License</span>
-                <span className="text-emerald-400 font-mono text-[9px] bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded font-bold">CLEARANCE LEVEL 4</span>
+                <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">
+                  {isCitizen ? "Noida Citizen Digital ID" : isFieldWorker ? "Noida Field Resolver License" : "Noida Command Authority License"}
+                </span>
+                <span className={`font-mono text-[9px] border px-2.5 py-0.5 rounded font-bold ${
+                  isCitizen ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" :
+                  isFieldWorker ? "text-amber-400 bg-amber-500/10 border-amber-500/20" :
+                  "text-blue-400 bg-blue-500/10 border-blue-500/20"
+                }`}>
+                  {isCitizen ? "VERIFIED CITIZEN" : isFieldWorker ? "TACTICAL RESOLVER" : "CLEARANCE LEVEL 4"}
+                </span>
               </div>
 
               {/* ID info */}
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-slate-950 border border-white/15 flex items-center justify-center text-blue-400 shadow-inner">
-                  <User className="w-6 h-6" />
+                <div className={`w-14 h-14 rounded-2xl bg-slate-950 border flex items-center justify-center shadow-inner ${
+                  isCitizen ? "text-emerald-400 border-emerald-500/30" :
+                  isFieldWorker ? "text-amber-400 border-amber-500/30" :
+                  "text-blue-400 border-blue-500/30"
+                }`}>
+                  {isCitizen ? <User className="w-6 h-6" /> : isFieldWorker ? <HardHat className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
                 </div>
                 <div className="font-mono text-xs">
                   <span className="text-white font-bold text-sm block tracking-wider uppercase">{officer.username}</span>
-                  <span className="text-zinc-500 text-[10px] block mt-0.5">{officer.role}</span>
+                  <span className="text-zinc-400 text-[10px] block mt-0.5">
+                    {isCitizen ? "Citizen Grievance Reporter" : isFieldWorker ? "Field Operations Specialist (Resolver)" : "Command Supervisor (Full Clearance)"}
+                  </span>
                 </div>
               </div>
 
               <div className="border-t border-white/5 pt-4 space-y-2.5 font-mono text-[11px] text-zinc-400">
-                <div className="flex justify-between"><span>SECTOR ZONE:</span><span className="text-white font-bold">SECTOR 62 CORRIDOR</span></div>
-                <div className="flex justify-between"><span>LAST LOGIN STAMP:</span><span className="text-white">{officer.lastLogin}</span></div>
-                <div className="flex justify-between"><span>BIOMETRIC KEY:</span><span className="text-blue-400 font-bold">ACTIVE_FINGER_SHA256</span></div>
+                <div className="flex justify-between">
+                  <span>ZONE ASSIGNMENT:</span>
+                  <span className="text-white font-bold">SECTOR 62 CORRIDOR</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>DATA ACCESS LEVEL:</span>
+                  <span className={`font-bold ${isCitizen ? "text-emerald-400" : isFieldWorker ? "text-amber-400" : "text-sky-400"}`}>
+                    {isCitizen ? "Reporter Privacy Partition" : isFieldWorker ? "Assigned Hazard Coordinates" : "Full City Oversight & Intelligence"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>LAST LOGIN STAMP:</span>
+                  <span className="text-white">{officer.lastLogin || "Active Session"}</span>
+                </div>
               </div>
             </div>
 
-            <div className="bg-[#0b0c10] border border-white/10 p-3 rounded-xl flex items-center gap-2.5 text-[10px] text-zinc-500 font-mono">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Identity verified against central municipal registry.</span>
+            <div className={`border p-3 rounded-xl flex items-center gap-2.5 text-[10px] font-mono ${
+              isCitizen ? "bg-emerald-950/20 border-emerald-500/20 text-emerald-400" :
+              isFieldWorker ? "bg-amber-950/20 border-amber-500/20 text-amber-400" :
+              "bg-blue-950/20 border-blue-500/20 text-blue-400"
+            }`}>
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>
+                {isCitizen 
+                  ? "Identity and reports sealed under Section 43A of IT Act. Resolvers cannot access your contact details."
+                  : isFieldWorker 
+                  ? "Resolver Protocol: Respect victim secrecy. Technical hazard execution only."
+                  : "Central Command Authority: Authorized to inspect full citizen and field incident dossiers."}
+              </span>
             </div>
           </div>
 
@@ -290,6 +387,343 @@ export default function AboutContactProfile({
               </button>
             </div>
           </div>
+
+          {/* 3A. CITIZEN PRIVACY & SAFETY PROTECTION CONSOLE */}
+          {isCitizen && (
+            <div className="lg:col-span-12 bg-slate-900/60 border border-emerald-500/20 p-6 rounded-3xl space-y-6 shadow-2xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-emerald-400" />
+                    <h3 className="text-base font-bold text-white font-display">
+                      {isHindi ? "नागरिक गोपनीयता और सुरक्षा कंसोल" : "Citizen Privacy & Safety Protection Console"}
+                    </h3>
+                    <span className="text-[10px] font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-bold">
+                      DPDP ACT 2023 COMPLIANT
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Your personal identity, phone number, and location history are legally sealed from field resolving squads and third parties.
+                  </p>
+                </div>
+              </div>
+
+              {/* Citizen Protection Guarantees */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-black/40 border border-emerald-500/20 p-4 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase font-mono">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Victim & Reporter Secrecy</span>
+                  </div>
+                  <p className="text-zinc-300 text-xs leading-relaxed">
+                    Field operatives (PWD, Jal Board, Electrical crews) only receive the technical problem description and coordinates. They never receive your phone number or private address.
+                  </p>
+                </div>
+
+                <div className="bg-black/40 border border-blue-500/20 p-4 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-blue-400 font-bold text-xs uppercase font-mono">
+                    <Lock className="w-4 h-4" />
+                    <span>Cryptographic Audit Trails</span>
+                  </div>
+                  <p className="text-zinc-300 text-xs leading-relaxed">
+                    Every state transition, field inspection note, and photographic evidence submission is timestamped and cryptographically hashed in our immutable audit ledger.
+                  </p>
+                </div>
+
+                <div className="bg-black/40 border border-purple-500/20 p-4 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-purple-400 font-bold text-xs uppercase font-mono">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Right of Verification</span>
+                  </div>
+                  <p className="text-zinc-300 text-xs leading-relaxed">
+                    A case cannot be officially closed until you review the field squad's resolution photo and rate the quality of repair in the citizen portal.
+                  </p>
+                </div>
+              </div>
+
+              {/* 24/7 Verified Emergency Helplines */}
+              <div className="space-y-3 pt-2">
+                <span className="text-xs font-mono text-zinc-400 uppercase tracking-wider block font-bold">
+                  24/7 Verified Municipal Emergency Hotlines (Noida Sector-62 Hub):
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 font-mono text-xs">
+                  <div className="bg-black/50 border border-white/5 p-3 rounded-xl text-center">
+                    <span className="text-zinc-500 text-[10px] block">POLICE EMERGENCY</span>
+                    <span className="text-white font-bold text-base block mt-0.5">112</span>
+                    <span className="text-emerald-400 text-[9px] block">Toll-Free 24x7</span>
+                  </div>
+                  <div className="bg-black/50 border border-white/5 p-3 rounded-xl text-center">
+                    <span className="text-zinc-500 text-[10px] block">WOMEN HELPLINE</span>
+                    <span className="text-white font-bold text-base block mt-0.5">1090</span>
+                    <span className="text-purple-400 text-[9px] block">Confidential</span>
+                  </div>
+                  <div className="bg-black/50 border border-white/5 p-3 rounded-xl text-center">
+                    <span className="text-zinc-500 text-[10px] block">FIRE EMERGENCY</span>
+                    <span className="text-white font-bold text-base block mt-0.5">101</span>
+                    <span className="text-rose-400 text-[9px] block">Sec-58 Station</span>
+                  </div>
+                  <div className="bg-black/50 border border-white/5 p-3 rounded-xl text-center">
+                    <span className="text-zinc-500 text-[10px] block">NOIDA JAL BOARD</span>
+                    <span className="text-white font-bold text-xs block mt-1">0120-2422201</span>
+                    <span className="text-sky-400 text-[9px] block">Water Supply</span>
+                  </div>
+                  <div className="bg-black/50 border border-white/5 p-3 rounded-xl text-center">
+                    <span className="text-zinc-500 text-[10px] block">ELECTRICITY (PVVNL)</span>
+                    <span className="text-white font-bold text-base block mt-0.5">1912</span>
+                    <span className="text-amber-400 text-[9px] block">Substation 4</span>
+                  </div>
+                  <div className="bg-black/50 border border-white/5 p-3 rounded-xl text-center">
+                    <span className="text-zinc-500 text-[10px] block">AMBULANCE (EMRI)</span>
+                    <span className="text-white font-bold text-base block mt-0.5">108</span>
+                    <span className="text-emerald-400 text-[9px] block">Fortis / Govt</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 3B. FIELD OPERATIVE TACTICAL RESOLVER CENTER */}
+          {isFieldWorker && (
+            <div className="lg:col-span-12 bg-slate-900/60 border border-amber-500/20 p-6 rounded-3xl space-y-6 shadow-2xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <HardHat className="w-5 h-5 text-amber-400" />
+                    <h3 className="text-base font-bold text-white font-display">
+                      {isHindi ? "फील्ड रिज़ॉल्वर टैक्टिकल ऑपरेशंस कंसोल" : "Field Resolver Tactical Operations Console"}
+                    </h3>
+                    <span className="text-[10px] font-mono bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2.5 py-0.5 rounded-full font-bold">
+                      RESOLVER SQUAD ACCESS
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Tactical triage, equipment dispatch, and on-site physical rectification. Protect citizen reporter privacy at all times.
+                  </p>
+                </div>
+              </div>
+
+              {/* Resolver Code of Conduct & Scope */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-black/40 border border-amber-500/20 p-4 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase font-mono">
+                    <HardHat className="w-4 h-4" />
+                    <span>Tactical Mission Scope</span>
+                  </div>
+                  <p className="text-zinc-300 text-xs leading-relaxed">
+                    Your mandate is on-site resolution of civic hazards (potholes, water ruptures, cable faults). Follow standard operating procedures (SOP) assigned to your gang.
+                  </p>
+                </div>
+
+                <div className="bg-black/40 border border-emerald-500/20 p-4 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase font-mono">
+                    <Shield className="w-4 h-4" />
+                    <span>Citizen Secrecy Protocol</span>
+                  </div>
+                  <p className="text-zinc-300 text-xs leading-relaxed">
+                    Never ask for or record citizen personal contact numbers. Citizen identities are shielded under municipal privacy regulations. Route any queries via Central Dispatch.
+                  </p>
+                </div>
+
+                <div className="bg-black/40 border border-sky-500/20 p-4 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-sky-400 font-bold text-xs uppercase font-mono">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Photographic Work Proof</span>
+                  </div>
+                  <p className="text-zinc-300 text-xs leading-relaxed">
+                    Always upload geo-tagged photo proof showing the rectified hazard before marking cases as resolved. Verification is automatically queued for citizen sign-off.
+                  </p>
+                </div>
+              </div>
+
+              {/* Tactical Supervisory Dispatch Bridge */}
+              <div className="bg-black/40 border border-white/5 p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <span className="text-xs font-mono text-zinc-400 uppercase font-bold flex items-center gap-2">
+                    <Radio className="w-4 h-4 text-amber-400" />
+                    <span>Emergency Supervisory Dispatch Bridge</span>
+                  </span>
+                  <p className="text-xs text-zinc-400">
+                    Need additional shoring, high-capacity vacuum trucks, or police traffic cordons? Contact Command Dispatch.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 font-mono text-xs font-bold">
+                    VHF Radio: CH-04
+                  </div>
+                  <div className="px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 font-mono text-xs font-bold">
+                    Hotline: 0120-2422000
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 3C. REGISTERED USERS & PERSONNEL DIRECTORY (ADMIN ONLY) */}
+          {isAdmin && (
+            <div className="lg:col-span-12 bg-slate-900/60 border border-white/10 p-6 rounded-3xl space-y-5 shadow-2xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Database className="w-5 h-5 text-sky-400" />
+                    <h3 className="text-base font-bold text-white font-display">
+                      {isHindi ? "पंजीकृत उपयोगकर्ता और कार्मिक निर्देशिका" : "Registered Users & Personnel Directory"}
+                    </h3>
+                    <span className="text-[10px] font-mono bg-sky-500/20 text-sky-400 border border-sky-500/30 px-2 py-0.5 rounded-full font-bold">
+                      SQLite & JSON Live Sync ({filteredUsers.length} Users)
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Database-backed administrative audit ledger of authenticated personnel across Citizens, Field Ops Squads, and Command Authority.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={fetchRegisteredUsers}
+                    disabled={loadingUsers}
+                    className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-zinc-300 font-mono flex items-center gap-1.5 cursor-pointer transition"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? "animate-spin text-sky-400" : ""}`} />
+                    <span>Refresh DB</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Metrics */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-black/40 border border-white/5 p-3 rounded-xl">
+                  <span className="text-[10px] text-zinc-500 font-mono uppercase block">Total Accounts</span>
+                  <span className="text-lg font-bold text-white font-mono">{usersList.length}</span>
+                </div>
+                <div className="bg-black/40 border border-emerald-500/20 p-3 rounded-xl">
+                  <span className="text-[10px] text-emerald-400 font-mono uppercase block">Registered Citizens</span>
+                  <span className="text-lg font-bold text-emerald-300 font-mono">
+                    {usersList.filter(u => u.role?.toLowerCase().includes("citizen")).length}
+                  </span>
+                </div>
+                <div className="bg-black/40 border border-amber-500/20 p-3 rounded-xl">
+                  <span className="text-[10px] text-amber-400 font-mono uppercase block">Field Squad Responders</span>
+                  <span className="text-lg font-bold text-amber-300 font-mono">
+                    {usersList.filter(u => u.role?.toLowerCase().includes("field")).length}
+                  </span>
+                </div>
+                <div className="bg-black/40 border border-blue-500/20 p-3 rounded-xl">
+                  <span className="text-[10px] text-blue-400 font-mono uppercase block">Command Authority</span>
+                  <span className="text-lg font-bold text-blue-300 font-mono">
+                    {usersList.filter(u => u.role?.toLowerCase().includes("admin")).length}
+                  </span>
+                </div>
+              </div>
+
+              {/* Filters & Search */}
+              <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+                <div className="flex items-center gap-1.5 bg-black/50 border border-white/10 p-1 rounded-xl text-xs font-mono">
+                  {["ALL", "CITIZEN", "FIELD", "ADMIN"].map((f) => (
+                    <button
+                      key={f}
+                      onClick={() => setUserRoleFilter(f)}
+                      className={`px-3 py-1 rounded-lg transition font-bold cursor-pointer ${
+                        userRoleFilter === f ? "bg-white/20 text-white shadow" : "text-zinc-500 hover:text-white"
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    placeholder="Filter by name, team, phone..."
+                    value={userSearchTerm}
+                    onChange={(e) => setUserSearchTerm(e.target.value)}
+                    className="w-full bg-black/50 border border-white/10 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-sky-500/50 font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Users Table */}
+              <div className="overflow-x-auto rounded-xl border border-white/10">
+                <table className="w-full text-left text-xs font-sans">
+                  <thead className="bg-black/60 text-zinc-400 text-[10px] uppercase font-mono border-b border-white/10">
+                    <tr>
+                      <th className="py-2.5 px-3">User & Identity</th>
+                      <th className="py-2.5 px-3">Role / Clearance</th>
+                      <th className="py-2.5 px-3">Department & Squad</th>
+                      <th className="py-2.5 px-3">Contact / Ward</th>
+                      <th className="py-2.5 px-3">Registered On</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5 font-mono text-xs">
+                    {filteredUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-6 text-center text-zinc-500">
+                          No registered users found matching the filter criteria.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredUsers.map((u, i) => {
+                        const isAdm = u.role?.toLowerCase().includes("admin");
+                        const isFld = u.role?.toLowerCase().includes("field");
+                        const isCit = u.role?.toLowerCase().includes("citizen");
+
+                        return (
+                          <tr key={u.id || i} className="hover:bg-white/[0.03] transition-colors">
+                            <td className="py-3 px-3">
+                              <div className="flex items-center gap-2.5">
+                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold ${
+                                  isAdm ? "bg-blue-600/20 text-blue-400 border border-blue-500/30" :
+                                  isFld ? "bg-amber-600/20 text-amber-400 border border-amber-500/30" :
+                                  "bg-emerald-600/20 text-emerald-400 border border-emerald-500/30"
+                                }`}>
+                                  {u.username.substring(0, 2).toUpperCase()}
+                                </div>
+                                <div>
+                                  <span className="font-bold text-white block">{u.name || u.username}</span>
+                                  <span className="text-[10px] text-zinc-500">@{u.username}</span>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3">
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                isAdm ? "bg-blue-950/60 text-blue-400 border-blue-500/40" :
+                                isFld ? "bg-amber-950/60 text-amber-400 border-amber-500/40" :
+                                "bg-emerald-950/60 text-emerald-400 border-emerald-500/40"
+                              }`}>
+                                {isAdm && <Shield className="w-2.5 h-2.5" />}
+                                {isFld && <HardHat className="w-2.5 h-2.5" />}
+                                {isCit && <Users className="w-2.5 h-2.5" />}
+                                {u.role}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3">
+                              <span className="text-zinc-300 block text-[11px]">{u.department || "Municipal Core"}</span>
+                              {u.team && (
+                                <span className="text-[10px] text-amber-400/90 font-mono block">Squad: {u.team}</span>
+                              )}
+                              {u.badgeId && (
+                                <span className="text-[9px] text-zinc-500 font-mono block">Badge: {u.badgeId}</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3">
+                              <span className="text-zinc-300 block text-[11px]">{u.phone || "No phone listed"}</span>
+                              {u.ward && (
+                                <span className="text-[10px] text-emerald-400/80 font-mono block">{u.ward}</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-zinc-500 text-[10px]">
+                              {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "Pre-seeded Core"}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

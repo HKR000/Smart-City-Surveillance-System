@@ -1,0 +1,979 @@
+{
+  "city": {
+    "id": "noida",
+    "name": "Noida (New Okhla Industrial Development Authority)",
+    "state": "Uttar Pradesh",
+    "country": "India",
+    "centerLocation": {
+      "lat": 28.6273,
+      "lng": 77.3725
+    }
+  },
+  "zones": [
+    {
+      "id": "zone-a",
+      "cityId": "noida",
+      "name": "Zone A (Central IT & Institutional Corridor)",
+      "description": "High-density technological parks, universities, and commercial complexes in Sector 62.",
+      "wardIds": [
+        "ward-14",
+        "ward-12"
+      ]
+    },
+    {
+      "id": "zone-b",
+      "cityId": "noida",
+      "name": "Zone B (Heavy Industrial Sector)",
+      "description": "Sector 62 Industrial Phase III and manufacturing clusters.",
+      "wardIds": [
+        "ward-15"
+      ]
+    },
+    {
+      "id": "zone-c",
+      "cityId": "noida",
+      "name": "Zone C (Commercial & Residential Belt)",
+      "description": "Sector 63 commercial markets and adjacent residential blocks.",
+      "wardIds": [
+        "ward-8"
+      ]
+    },
+    {
+      "id": "zone-d",
+      "cityId": "noida",
+      "name": "Zone D (Elevated National Highway Corridor)",
+      "description": "NH-24 / National Highway 9 elevated expressway and arterial cloverleafs.",
+      "wardIds": [
+        "ward-nh24"
+      ]
+    }
+  ],
+  "wards": [
+    {
+      "id": "ward-14",
+      "zoneId": "zone-a",
+      "name": "Ward 14 (Sector 62 IT Core)",
+      "code": "W14",
+      "population": 85000,
+      "centerLocation": {
+        "lat": 28.6273,
+        "lng": 77.3725
+      },
+      "jurisdictionTag": "Ward 14 - Sector 62"
+    },
+    {
+      "id": "ward-12",
+      "zoneId": "zone-a",
+      "name": "Ward 12 (Sector 62 Metro Hub)",
+      "code": "W12",
+      "population": 62000,
+      "centerLocation": {
+        "lat": 28.6231,
+        "lng": 77.3689
+      },
+      "jurisdictionTag": "Ward 12 - Metro Corridor"
+    },
+    {
+      "id": "ward-15",
+      "zoneId": "zone-b",
+      "name": "Ward 15 (Industrial Area Phase III)",
+      "code": "W15",
+      "population": 48000,
+      "centerLocation": {
+        "lat": 28.6315,
+        "lng": 77.3792
+      },
+      "jurisdictionTag": "Ward 15 - Industrial Area"
+    },
+    {
+      "id": "ward-8",
+      "zoneId": "zone-c",
+      "name": "Ward 8 (Sector 63 Commercial)",
+      "code": "W8",
+      "population": 54000,
+      "centerLocation": {
+        "lat": 28.6212,
+        "lng": 77.3814
+      },
+      "jurisdictionTag": "Ward 8 - Sector 63"
+    },
+    {
+      "id": "ward-nh24",
+      "zoneId": "zone-d",
+      "name": "NH-24 Corridor / Highway Sump",
+      "code": "W-NH24",
+      "population": 25000,
+      "centerLocation": {
+        "lat": 28.6358,
+        "lng": 77.3654
+      },
+      "jurisdictionTag": "NH-24 Corridor"
+    }
+  ],
+  "departments": [
+    {
+      "id": "jal-board",
+      "name": "Noida Jal Board",
+      "code": "NJB",
+      "authorizedCategories": [
+        "Water Supply",
+        "Sewage",
+        "Drainage",
+        "Pipelines",
+        "Water Contamination"
+      ],
+      "jurisdictionalWards": [
+        "ward-14",
+        "ward-12",
+        "ward-15",
+        "ward-8",
+        "ward-nh24"
+      ],
+      "contactEmail": "control@noidajalboard.gov.in",
+      "contactPhone": "+91-120-2422201",
+      "slaMultiplier": {
+        "Critical": 4,
+        "High": 12,
+        "Medium": 24,
+        "Low": 48
+      },
+      "headOfDepartment": "Chief Engineer (Water) R.K. Srivastava"
+    },
+    {
+      "id": "pvvnl-power",
+      "name": "Power Discom (PVVNL)",
+      "code": "PVVNL",
+      "authorizedCategories": [
+        "Power & Electrical",
+        "Streetlights",
+        "Transformers",
+        "High Voltage Cables",
+        "Power Outage"
+      ],
+      "jurisdictionalWards": [
+        "ward-14",
+        "ward-12",
+        "ward-15",
+        "ward-8"
+      ],
+      "contactEmail": "discom.sec62@pvvnl.org",
+      "contactPhone": "+91-120-2511100",
+      "slaMultiplier": {
+        "Critical": 3,
+        "High": 8,
+        "Medium": 18,
+        "Low": 36
+      },
+      "headOfDepartment": "Superintending Engineer S.K. Verma"
+    },
+    {
+      "id": "pwd-roads",
+      "name": "Public Works Department (PWD Roads)",
+      "code": "PWD",
+      "authorizedCategories": [
+        "Roads & Pavements",
+        "Potholes",
+        "Bridges",
+        "Flyovers",
+        "Signboards",
+        "Culverts",
+        "Stormwater Drains"
+      ],
+      "jurisdictionalWards": [
+        "ward-14",
+        "ward-12",
+        "ward-15",
+        "ward-8",
+        "ward-nh24"
+      ],
+      "contactEmail": "roads@noidapwd.gov.in",
+      "contactPhone": "+91-120-2334411",
+      "slaMultiplier": {
+        "Critical": 6,
+        "High": 18,
+        "Medium": 36,
+        "Low": 72
+      },
+      "headOfDepartment": "Executive Engineer M.P. Singh"
+    },
+    {
+      "id": "traffic-police",
+      "name": "Noida Traffic Police & Transport Dept",
+      "code": "NTP",
+      "authorizedCategories": [
+        "Traffic Congestion",
+        "Signal Failure",
+        "Illegal Parking",
+        "Accidents",
+        "Road Blockage"
+      ],
+      "jurisdictionalWards": [
+        "ward-14",
+        "ward-12",
+        "ward-15",
+        "ward-8",
+        "ward-nh24"
+      ],
+      "contactEmail": "traffic.noida@uppolice.gov.in",
+      "contactPhone": "1090",
+      "slaMultiplier": {
+        "Critical": 1,
+        "High": 4,
+        "Medium": 12,
+        "Low": 24
+      },
+      "headOfDepartment": "DCP Traffic Noida"
+    },
+    {
+      "id": "sanitation",
+      "name": "Noida Health & Sanitation",
+      "code": "NHS",
+      "authorizedCategories": [
+        "Solid Waste",
+        "Garbage Dumps",
+        "Dead Animals",
+        "Mosquito Fogging",
+        "Public Toilets",
+        "Sanitation"
+      ],
+      "jurisdictionalWards": [
+        "ward-14",
+        "ward-12",
+        "ward-15",
+        "ward-8"
+      ],
+      "contactEmail": "sanitation@noidaauthority.in",
+      "contactPhone": "+91-120-2445588",
+      "slaMultiplier": {
+        "Critical": 4,
+        "High": 12,
+        "Medium": 24,
+        "Low": 48
+      },
+      "headOfDepartment": "Senior Health Officer Dr. P. Joshi"
+    },
+    {
+      "id": "fire-disaster",
+      "name": "Fire & Emergency Disaster Response",
+      "code": "FEDR",
+      "authorizedCategories": [
+        "Fire",
+        "Gas Leak",
+        "Building Collapse",
+        "Chemical Hazard",
+        "Mass Flooding",
+        "Life Safety Threat"
+      ],
+      "jurisdictionalWards": [
+        "ward-14",
+        "ward-12",
+        "ward-15",
+        "ward-8",
+        "ward-nh24"
+      ],
+      "contactEmail": "emergency.fire@up.gov.in",
+      "contactPhone": "101",
+      "slaMultiplier": {
+        "Critical": 1,
+        "High": 2,
+        "Medium": 6,
+        "Low": 12
+      },
+      "headOfDepartment": "Chief Fire Officer (CFO) Pradeep Choubey"
+    }
+  ],
+  "teams": [
+    {
+      "id": "team-valve-alpha",
+      "departmentId": "jal-board",
+      "name": "Rapid Valve Isolation Crew Alpha",
+      "specializations": [
+        "Trunk Main 600mm",
+        "Underground Valve Isolation",
+        "Rapid Flooding Mitigation"
+      ],
+      "assignedWardIds": [
+        "ward-14",
+        "ward-12"
+      ],
+      "maxWorkload": 5,
+      "activeCasesCount": 2,
+      "status": "AVAILABLE",
+      "leadWorkerId": "worker-sunil",
+      "contactRadio": "CH-4 WATER RAPID"
+    },
+    {
+      "id": "team-sewer-bravo",
+      "departmentId": "jal-board",
+      "name": "Deep Sewer Suction Squad Bravo",
+      "specializations": [
+        "High-Pressure Jetting",
+        "Manhole Unblocking",
+        "Submersible Pumps"
+      ],
+      "assignedWardIds": [
+        "ward-15",
+        "ward-8"
+      ],
+      "maxWorkload": 6,
+      "activeCasesCount": 1,
+      "status": "AVAILABLE",
+      "leadWorkerId": "worker-kailash",
+      "contactRadio": "CH-4 SEWER JET"
+    },
+    {
+      "id": "team-power-substation",
+      "departmentId": "pvvnl-power",
+      "name": "33kV Substation Quick Response Gang 1",
+      "specializations": [
+        "High Voltage Transformer Isolation",
+        "Feeder Line Rerouting",
+        "Surge Arrester Fixes"
+      ],
+      "assignedWardIds": [
+        "ward-14",
+        "ward-15"
+      ],
+      "maxWorkload": 4,
+      "activeCasesCount": 1,
+      "status": "AVAILABLE",
+      "leadWorkerId": "worker-ramesh",
+      "contactRadio": "CH-2 DISCOM GRID"
+    },
+    {
+      "id": "team-power-lighting",
+      "departmentId": "pvvnl-power",
+      "name": "Smart Streetlight & Low Tension Crew 2",
+      "specializations": [
+        "Streetlight Luminaires",
+        "Underground Cable Trenching",
+        "Photocell Calibration"
+      ],
+      "assignedWardIds": [
+        "ward-14",
+        "ward-12",
+        "ward-8"
+      ],
+      "maxWorkload": 8,
+      "activeCasesCount": 3,
+      "status": "AVAILABLE",
+      "leadWorkerId": "worker-dheeraj",
+      "contactRadio": "CH-2 LIGHTING OPS"
+    },
+    {
+      "id": "team-pwd-patch",
+      "departmentId": "pwd-roads",
+      "name": "Rapid Asphalt Patching Squad 4",
+      "specializations": [
+        "Cold-Mix Emergency Patching",
+        "Pothole Profiling",
+        "Curb Repair"
+      ],
+      "assignedWardIds": [
+        "ward-14",
+        "ward-12"
+      ],
+      "maxWorkload": 6,
+      "activeCasesCount": 4,
+      "status": "AVAILABLE",
+      "leadWorkerId": "worker-mukesh",
+      "contactRadio": "CH-6 PWD ROADS"
+    },
+    {
+      "id": "team-pwd-highway",
+      "departmentId": "pwd-roads",
+      "name": "Expressway Structural & Flyover Unit 1",
+      "specializations": [
+        "Expansion Joint Maintenance",
+        "Highway Guardrails",
+        "Drainage Culverts"
+      ],
+      "assignedWardIds": [
+        "ward-nh24",
+        "ward-15"
+      ],
+      "maxWorkload": 5,
+      "activeCasesCount": 1,
+      "status": "AVAILABLE",
+      "leadWorkerId": "worker-anand",
+      "contactRadio": "CH-6 HIGHWAY ENG"
+    },
+    {
+      "id": "team-traffic-qrt",
+      "departmentId": "traffic-police",
+      "name": "Sector 62 Traffic Rapid Squad Alpha",
+      "specializations": [
+        "Gridlock Clearing",
+        "Intersection Signal Override",
+        "Collision Diversion"
+      ],
+      "assignedWardIds": [
+        "ward-14",
+        "ward-12",
+        "ward-nh24"
+      ],
+      "maxWorkload": 6,
+      "activeCasesCount": 1,
+      "status": "AVAILABLE",
+      "leadWorkerId": "worker-inspector-singh",
+      "contactRadio": "CH-1 TRAFFIC CONTROL"
+    },
+    {
+      "id": "team-sanitation-rapid",
+      "departmentId": "sanitation",
+      "name": "Solid Waste Compactor Crew 3",
+      "specializations": [
+        "Bio-Hazard Waste Containment",
+        "Heavy Debris Removal",
+        "Dump Clearance"
+      ],
+      "assignedWardIds": [
+        "ward-14",
+        "ward-12",
+        "ward-15",
+        "ward-8"
+      ],
+      "maxWorkload": 8,
+      "activeCasesCount": 4,
+      "status": "AVAILABLE",
+      "leadWorkerId": "worker-chandan",
+      "contactRadio": "CH-5 SANITATION"
+    },
+    {
+      "id": "team-fire-rescue",
+      "departmentId": "fire-disaster",
+      "name": "Sector 62 HazMat & Fire Rescue Company 1",
+      "specializations": [
+        "Class B Chemical Fire",
+        "Toxic Gas Plume Suppression",
+        "Structural Shoring",
+        "Hydraulic Extraction"
+      ],
+      "assignedWardIds": [
+        "ward-14",
+        "ward-12",
+        "ward-15",
+        "ward-8",
+        "ward-nh24"
+      ],
+      "maxWorkload": 3,
+      "activeCasesCount": 0,
+      "status": "AVAILABLE",
+      "leadWorkerId": "worker-cfo-choubey",
+      "contactRadio": "CH-9 LIFE SAFETY SOS"
+    }
+  ],
+  "workers": [
+    {
+      "id": "worker-sunil",
+      "teamId": "team-valve-alpha",
+      "departmentId": "jal-board",
+      "name": "Sunil Verma",
+      "role": "Senior Hydraulic Technician",
+      "skills": [
+        "SOP-VALVE-ISOLATION",
+        "HIGH-PRESSURE-600MM",
+        "CONFINED-SPACE-ENTRY"
+      ],
+      "availability": "ON_DUTY",
+      "currentAssignedCases": 1,
+      "maxConcurrentCases": 3,
+      "phone": "+91-98110-23451"
+    },
+    {
+      "id": "worker-kailash",
+      "teamId": "team-sewer-bravo",
+      "departmentId": "jal-board",
+      "name": "Kailash Chand",
+      "role": "Master Sewer Specialist",
+      "skills": [
+        "SEWER-JETTING",
+        "VACUUM-PUMP-DIESEL",
+        "HAZMAT-TOXIC-GAS"
+      ],
+      "availability": "ON_DUTY",
+      "currentAssignedCases": 1,
+      "maxConcurrentCases": 3,
+      "phone": "+91-98110-23452"
+    },
+    {
+      "id": "worker-ramesh",
+      "teamId": "team-power-substation",
+      "departmentId": "pvvnl-power",
+      "name": "Ramesh Kumar Sharma",
+      "role": "High Voltage Electrical Officer",
+      "skills": [
+        "33KV-SWITCHGEAR",
+        "TRANSFORMER-OIL-PURGE",
+        "ARC-FLASH-SAFETY"
+      ],
+      "availability": "ON_DUTY",
+      "currentAssignedCases": 1,
+      "maxConcurrentCases": 2,
+      "phone": "+91-98110-44910"
+    },
+    {
+      "id": "worker-dheeraj",
+      "teamId": "team-power-lighting",
+      "departmentId": "pvvnl-power",
+      "name": "Dheeraj Rawat",
+      "role": "Streetlight Grid Wireman",
+      "skills": [
+        "POLE-AERIAL-LIFT",
+        "LED-DRIVER-DIAGNOSTIC",
+        "GROUNDING-CONTINUITY"
+      ],
+      "availability": "ON_DUTY",
+      "currentAssignedCases": 2,
+      "maxConcurrentCases": 4,
+      "phone": "+91-98110-44911"
+    },
+    {
+      "id": "worker-mukesh",
+      "teamId": "team-pwd-patch",
+      "departmentId": "pwd-roads",
+      "name": "Mukesh Yadav",
+      "role": "Pavement Gang Foreman",
+      "skills": [
+        "ASPHALT-COMPACTION",
+        "LEVEL-INSTRUMENT",
+        "TRAFFIC-CONE-SAFETY"
+      ],
+      "availability": "ON_DUTY",
+      "currentAssignedCases": 1,
+      "maxConcurrentCases": 3,
+      "phone": "+91-98110-77123"
+    },
+    {
+      "id": "worker-anand",
+      "teamId": "team-pwd-highway",
+      "departmentId": "pwd-roads",
+      "name": "Anand Mohan",
+      "role": "Expressway Bridge Inspector",
+      "skills": [
+        "STRUCTURAL-DEFLECTION",
+        "BEARING-REPLACEMENT",
+        "RAPID-GROUTING"
+      ],
+      "availability": "ON_DUTY",
+      "currentAssignedCases": 1,
+      "maxConcurrentCases": 2,
+      "phone": "+91-98110-77124"
+    },
+    {
+      "id": "worker-inspector-singh",
+      "teamId": "team-traffic-qrt",
+      "departmentId": "traffic-police",
+      "name": "Inspector Vikrant Singh",
+      "role": "Traffic Interceptor Commander",
+      "skills": [
+        "SIGNAL-SCATS-OVERRIDE",
+        "ACCIDENT-RECON",
+        "VIP-CORRIDOR-CLEARANCE"
+      ],
+      "availability": "ON_DUTY",
+      "currentAssignedCases": 1,
+      "maxConcurrentCases": 3,
+      "phone": "+91-98110-99881"
+    },
+    {
+      "id": "worker-chandan",
+      "teamId": "team-sanitation-rapid",
+      "departmentId": "sanitation",
+      "name": "Chandan Lal",
+      "role": "Sanitation Supervisor",
+      "skills": [
+        "COMPACTOR-HYDRAULIC-OPERATION",
+        "DEBRIS-TRUCK-LOGISTICS",
+        "DISINFECTANT-SPRAY"
+      ],
+      "availability": "ON_DUTY",
+      "currentAssignedCases": 2,
+      "maxConcurrentCases": 4,
+      "phone": "+91-98110-11223"
+    },
+    {
+      "id": "worker-cfo-choubey",
+      "teamId": "team-fire-rescue",
+      "departmentId": "fire-disaster",
+      "name": "Commander Pradeep Choubey",
+      "role": "Incident Commander (Fire / CBRN)",
+      "skills": [
+        "CBRN-DECONTAMINATION",
+        "THERMAL-IMAGING-SEARCH",
+        "BREATHING-APPARATUS-LEAD"
+      ],
+      "availability": "ON_DUTY",
+      "currentAssignedCases": 0,
+      "maxConcurrentCases": 2,
+      "phone": "101"
+    }
+  ],
+  "rules": [
+    {
+      "id": "RULE-EMERGENCY-LIFE-SAFETY",
+      "name": "Catastrophic Emergency Life-Safety Dispatch",
+      "description": "Any incident classified as an Emergency (Fire, Gas Leak, Collapse, Explosion, Major Hazard) must bypass normal municipal queues and be immediately routed to Fire & Disaster Response with 1-hour SLA.",
+      "enabled": true,
+      "priority": 100,
+      "conditions": {
+        "categories": [
+          "Fire",
+          "Gas Leak",
+          "Building Collapse",
+          "Chemical Hazard",
+          "Mass Flooding",
+          "Life Safety Threat"
+        ],
+        "isEmergency": true,
+        "severities": [
+          "Critical",
+          "High"
+        ]
+      },
+      "actions": {
+        "targetDepartmentId": "fire-disaster",
+        "targetTeamPolicy": "SPECIFIC_TEAM",
+        "specificTeamId": "team-fire-rescue",
+        "specificWorkerId": "worker-cfo-choubey",
+        "enforceSlaHours": 1,
+        "requiredSpecialization": [
+          "Class B Chemical Fire",
+          "Toxic Gas Plume Suppression"
+        ],
+        "priorityQueue": "CRITICAL_EMERGENCY"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "RULE-WATER-TRUNK-RUPTURE",
+      "name": "Water Trunk Main Rupture & Flooding",
+      "description": "High-pressure water main breaches or arterial pipeline ruptures route to Rapid Valve Isolation Crew Alpha with 4-hour SLA.",
+      "enabled": true,
+      "priority": 85,
+      "conditions": {
+        "categories": [
+          "Water Supply",
+          "Pipelines"
+        ],
+        "keywords": [
+          "burst",
+          "rupture",
+          "trunk main",
+          "flooding",
+          "high pressure",
+          "pipe break"
+        ],
+        "severities": [
+          "Critical",
+          "High"
+        ]
+      },
+      "actions": {
+        "targetDepartmentId": "jal-board",
+        "targetTeamPolicy": "SPECIFIC_TEAM",
+        "specificTeamId": "team-valve-alpha",
+        "specificWorkerId": "worker-sunil",
+        "enforceSlaHours": 4,
+        "requiredSpecialization": [
+          "Trunk Main 600mm",
+          "Underground Valve Isolation"
+        ],
+        "priorityQueue": "CRITICAL_EMERGENCY"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "RULE-ELEC-HIGH-VOLTAGE",
+      "name": "High Voltage Transformer & Substation Hazard",
+      "description": "Transformer sparks, fallen high voltage cables, and feeder breakdowns route to 33kV Substation Quick Response Gang.",
+      "enabled": true,
+      "priority": 85,
+      "conditions": {
+        "categories": [
+          "Power & Electrical",
+          "Transformers",
+          "High Voltage Cables"
+        ],
+        "keywords": [
+          "spark",
+          "fire",
+          "blast",
+          "transformer",
+          "high voltage",
+          "hanging wire",
+          "blackout"
+        ],
+        "severities": [
+          "Critical",
+          "High"
+        ]
+      },
+      "actions": {
+        "targetDepartmentId": "pvvnl-power",
+        "targetTeamPolicy": "SPECIFIC_TEAM",
+        "specificTeamId": "team-power-substation",
+        "specificWorkerId": "worker-ramesh",
+        "enforceSlaHours": 3,
+        "requiredSpecialization": [
+          "High Voltage Transformer Isolation"
+        ],
+        "priorityQueue": "CRITICAL_EMERGENCY"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "RULE-ROADS-EXPRESSWAY-CRITICAL",
+      "name": "Highway / NH-24 Arterial Road Damage",
+      "description": "Flyover expansion joints, highway sinkholes, or guardrail breaks on NH-24 corridor route to Expressway Structural Unit.",
+      "enabled": true,
+      "priority": 80,
+      "conditions": {
+        "categories": [
+          "Roads & Pavements",
+          "Potholes",
+          "Bridges",
+          "Flyovers"
+        ],
+        "wards": [
+          "ward-nh24"
+        ]
+      },
+      "actions": {
+        "targetDepartmentId": "pwd-roads",
+        "targetTeamPolicy": "SPECIFIC_TEAM",
+        "specificTeamId": "team-pwd-highway",
+        "specificWorkerId": "worker-anand",
+        "enforceSlaHours": 8,
+        "priorityQueue": "CRITICAL_EMERGENCY"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "RULE-TRAFFIC-CONGESTION-CRITICAL",
+      "name": "Traffic Gridlock & Critical Signal Outage",
+      "description": "Traffic jams, vehicle pileups, or broken intersection signals route directly to Noida Traffic Police Quick Response.",
+      "enabled": true,
+      "priority": 75,
+      "conditions": {
+        "categories": [
+          "Traffic Congestion",
+          "Signal Failure",
+          "Accidents",
+          "Road Blockage"
+        ]
+      },
+      "actions": {
+        "targetDepartmentId": "traffic-police",
+        "targetTeamPolicy": "SPECIFIC_TEAM",
+        "specificTeamId": "team-traffic-qrt",
+        "specificWorkerId": "worker-inspector-singh",
+        "enforceSlaHours": 2,
+        "priorityQueue": "CRITICAL_EMERGENCY"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "RULE-WATER-SEWAGE-GENERAL",
+      "name": "Municipal Water Supply & Sewage Maintenance",
+      "description": "Standard water leaks, sewer overflows, and contaminated tap water route to Noida Jal Board.",
+      "enabled": true,
+      "priority": 70,
+      "conditions": {
+        "categories": [
+          "Water Supply",
+          "Sewage",
+          "Drainage",
+          "Water Contamination"
+        ]
+      },
+      "actions": {
+        "targetDepartmentId": "jal-board",
+        "targetTeamPolicy": "AUTO_LEAST_WORKLOAD",
+        "enforceSlaHours": 24,
+        "priorityQueue": "STANDARD_OPERATIONAL"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "RULE-ELEC-STREETLIGHT",
+      "name": "Streetlight & Luminaire Faults",
+      "description": "Broken streetlights, unlit dark patches, or timer failures strictly route to PVVNL Streetlight Crew.",
+      "enabled": true,
+      "priority": 65,
+      "conditions": {
+        "categories": [
+          "Streetlights",
+          "Power & Electrical"
+        ],
+        "keywords": [
+          "streetlight",
+          "lamp",
+          "pole",
+          "dark stretch",
+          "luminaire",
+          "light not working"
+        ]
+      },
+      "actions": {
+        "targetDepartmentId": "pvvnl-power",
+        "targetTeamPolicy": "SPECIFIC_TEAM",
+        "specificTeamId": "team-power-lighting",
+        "specificWorkerId": "worker-dheeraj",
+        "enforceSlaHours": 24,
+        "priorityQueue": "STANDARD_OPERATIONAL"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "RULE-ROADS-POTHOLE-MUNICIPAL",
+      "name": "City Street Pothole & Surface Repair",
+      "description": "Sector street potholes, broken speed-breakers, and curb damages route to PWD Asphalt Patching Squad.",
+      "enabled": true,
+      "priority": 60,
+      "conditions": {
+        "categories": [
+          "Roads & Pavements",
+          "Potholes",
+          "Signboards",
+          "Culverts"
+        ]
+      },
+      "actions": {
+        "targetDepartmentId": "pwd-roads",
+        "targetTeamPolicy": "AUTO_LEAST_WORKLOAD",
+        "enforceSlaHours": 36,
+        "priorityQueue": "STANDARD_OPERATIONAL"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "RULE-SANITATION-WASTE",
+      "name": "Garbage Dumps & Solid Waste Removal",
+      "description": "Overflowing public dumpsters, uncollected organic waste, and sanitary hazards route to Noida Health & Sanitation.",
+      "enabled": true,
+      "priority": 60,
+      "conditions": {
+        "categories": [
+          "Solid Waste",
+          "Garbage Dumps",
+          "Dead Animals",
+          "Sanitation",
+          "Public Toilets"
+        ]
+      },
+      "actions": {
+        "targetDepartmentId": "sanitation",
+        "targetTeamPolicy": "SPECIFIC_TEAM",
+        "specificTeamId": "team-sanitation-rapid",
+        "specificWorkerId": "worker-chandan",
+        "enforceSlaHours": 24,
+        "priorityQueue": "STANDARD_OPERATIONAL"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": "RULE-FALLBACK-DEFAULT",
+      "name": "Municipal Central Intake Fallback",
+      "description": "Default routing catch-all for uncategorized reports, defaulting to PWD with standard triage priority.",
+      "enabled": true,
+      "priority": 1,
+      "conditions": {},
+      "actions": {
+        "targetDepartmentId": "pwd-roads",
+        "targetTeamPolicy": "AUTO_LEAST_WORKLOAD",
+        "enforceSlaHours": 48,
+        "priorityQueue": "STANDARD_OPERATIONAL"
+      },
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    }
+  ],
+  "forbiddenPairings": [
+    {
+      "category": "Streetlights",
+      "forbiddenDepartmentIds": [
+        "jal-board",
+        "traffic-police",
+        "sanitation",
+        "fire-disaster"
+      ],
+      "reason": "Streetlight maintenance is strictly under Power Discom (PVVNL) and cannot be routed to water, traffic, or sanitation departments."
+    },
+    {
+      "category": "Power & Electrical",
+      "forbiddenDepartmentIds": [
+        "jal-board",
+        "traffic-police",
+        "sanitation"
+      ],
+      "reason": "Electrical and high-voltage grid works require licensed electrical discom technicians."
+    },
+    {
+      "category": "Water Supply",
+      "forbiddenDepartmentIds": [
+        "pvvnl-power",
+        "traffic-police",
+        "sanitation"
+      ],
+      "reason": "Potable water supply pipelines and hydraulic valves are under the exclusive mandate of Noida Jal Board."
+    },
+    {
+      "category": "Sewage",
+      "forbiddenDepartmentIds": [
+        "pvvnl-power",
+        "traffic-police"
+      ],
+      "reason": "Sewage overflow requires vacuum jetting machinery operated only by Noida Jal Board."
+    },
+    {
+      "category": "Potholes",
+      "forbiddenDepartmentIds": [
+        "jal-board",
+        "pvvnl-power",
+        "sanitation",
+        "fire-disaster"
+      ],
+      "reason": "Road pavement and asphalt repairs belong exclusively to Public Works Department (PWD)."
+    },
+    {
+      "category": "Traffic Congestion",
+      "forbiddenDepartmentIds": [
+        "jal-board",
+        "pvvnl-power",
+        "sanitation",
+        "pwd-roads"
+      ],
+      "reason": "Traffic flow control, signal override, and interceptor enforcement are restricted to Traffic Police."
+    },
+    {
+      "category": "Fire",
+      "forbiddenDepartmentIds": [
+        "jal-board",
+        "pvvnl-power",
+        "pwd-roads",
+        "sanitation"
+      ],
+      "reason": "Active fires must never enter standard municipal queues and must route strictly to Fire & Disaster Response."
+    },
+    {
+      "category": "Gas Leak",
+      "forbiddenDepartmentIds": [
+        "jal-board",
+        "pvvnl-power",
+        "pwd-roads",
+        "sanitation"
+      ],
+      "reason": "Toxic or flammable gas leaks present catastrophic life safety threats requiring HazMat response."
+    }
+  ]
+}

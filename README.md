@@ -59,10 +59,61 @@ npm run start
 
 ## 📁 Project Structure
 
-* `/src/components/` - Core widgets including `CityMap`, `ThreeTwin`, `CityGPT`, `DroneCommand`, etc.
-* `/src/App.tsx` - Main application shell, role state management, and routing.
-* `/src/types.ts` - Centralized TypeScript interfaces for CityState, Incidents, Drones, and Sensors.
-* `/server.ts` - Express backend for production serving, RAG simulation, and external API polling.
+```
+Smart-City-Surveillance-System-1/
+├── src/                          # Frontend Application (React 19 + TypeScript + Tailwind)
+│   ├── components/               # Core UI modules (CityMap, FieldOpsPortal, Login, etc.)
+│   ├── store/                    # Zustand centralized application state (useCityStore)
+│   ├── services/                 # Client-side API integration services
+│   ├── lib/                      # Helper utilities & Leaflet/Three.js math
+│   ├── App.tsx                   # Master shell with JWT role gating & portal routing
+│   └── types.ts                  # Centralized TypeScript domain schemas
+│
+├── backend/                      # Backend Core Engine (Node.js + Express)
+│   ├── controllers/              # REST API controllers (Auth, CivicCases, Routing)
+│   ├── database/                 # SQLite relational persistence layer (db.ts)
+│   ├── middlewares/              # JWT auth guard, rate limiters, security headers
+│   ├── routes/                   # Modular Express route declarations
+│   ├── services/                 # Business logic: SlaEngine, RoutingEngine, CivicCaseService
+│   └── simulations/              # Sensor telemetry, traffic speed, and weather simulators
+│
+├── tests/                        # Formal Quality Verification & Test Suite
+│   ├── run_image_test_cases.ts   # Automated runner for statutory test cases (TC1 - TC12)
+│   ├── generate_test_cases_pdf.py# PDF report generator using Matplotlib / PDFPages
+│   └── generate_doc.py           # Word document (.doc) generator matching submission format
+│
+├── reports/                      # Generated Verification Deliverables & Whitepapers
+│   ├── Metropolis_Twin_Web_App_Test_Cases_Report.pdf
+│   ├── Metropolis_Twin_Web_App_Test_Cases_Report.doc
+│   └── Metropolis_Twin_System_Architecture_And_Research_Report.pdf
+│
+├── docs/                         # System Documentation & Specifications
+│   ├── CIVIC_DATASETS_EVALUATION.md
+│   ├── DATABASE_SCHEMA.md
+│   └── screenshots/              # UI walkthrough capture archive
+│
+├── scripts/                      # Build & DevOps Utilities
+│   └── patches/                  # Archived one-off migration and patch history
+│
+├── prisma/                       # Database ORM models and seeding definitions
+├── public/                       # Static web assets & icons
+├── server.ts                     # Full-stack Express server daemon
+├── vite.config.ts                # Vite bundler configuration
+└── package.json                  # Scripts: dev, build, start, test, report:pdf, report:doc
+```
+
+### 🧪 Running Tests & Generating Reports
+
+```bash
+# Execute the full 12-point automated test suite (TC1 - TC12)
+npm test
+
+# Generate high-resolution PDF test execution report
+npm run report:pdf
+
+# Generate Microsoft Word compatible (.doc) report
+npm run report:doc
+```
 
 ## 🔒 Security & Access
 

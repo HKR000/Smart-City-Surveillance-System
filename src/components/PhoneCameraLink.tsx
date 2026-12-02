@@ -13,9 +13,31 @@ interface PhoneCameraLinkProps {
 export default function PhoneCameraLink({ cityState, onRefresh, language, officer, addAuditLog }: PhoneCameraLinkProps) {
   const isHindi = language === "hi";
 
-  // Desktop states
-  const [linkId] = useState(() => `PH-CAM-${Math.floor(1000 + Math.random() * 9000)}`);
+  // Desktop states (Admin can bind QR to a routed case ID or a standalone session ID)
+  const [civicCases, setCivicCases] = useState<Array<{ id: string; title: string; status: string; assignedTeam?: string; assignedTo?: string }>>([]);
+  const [linkId, setLinkId] = useState(() =>
+    cityState?.incidents?.[0]?.id || `PH-CAM-${Math.floor(1000 + Math.random() * 9000)}`
+  );
   const [isCopied, setIsCopied] = useState(false);
+  const [shareStatus, setShareStatus] = useState<"idle" | "sharing" | "shared" | "error">("idle");
+
+  useEffect(() => {
+    const token = localStorage.getItem("metropolis_auth_token");
+    fetch("/api/cases", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const list = Array.isArray(data?.cases) ? data.cases : Array.isArray(data) ? data : [];
+        if (list.length > 0) {
+          setCivicCases(list);
+          setLinkId((prev) =>
+            list.some((c: any) => c.id === prev) ? prev : list[0].id
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [connectionStatus, setConnectionStatus] = useState<"idle" | "listening" | "connected">("idle");
   const [incomingFrame, setIncomingFrame] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -253,7 +275,7 @@ export default function PhoneCameraLink({ cityState, onRefresh, language, office
           description: `[Manual Mobilization] Linked Patrol Phone Alert: ${aiResult.description}`,
           location: { lat: 28.6273, lng: 77.3725 }, // Centered in Noida Sector-62
           base64Image: incomingFrame,
-          reportingSource: "CCTV",
+          reportingSource: "Citizen SOS",
         }),
       });
 
@@ -316,6 +338,35 @@ export default function PhoneCameraLink({ cityState, onRefresh, language, office
               <span className="text-xs font-mono font-bold text-white uppercase tracking-wider">
                 {isHindi ? "मोबाइल लिंक कॉन्फ़िगरेशन" : "MOBILE TELEMETRY LINK"}
               </span>
+            </div>
+
+            {/* Bind QR Session to a Specific Routed Case (Admin Only) */}
+            <div className="space-y-1">
+              <label className="text-[10px] font-mono text-zinc-400 uppercase block">
+                Routed Case / Stream Session ID
+              </label>
+              <select
+                value={linkId}
+                onChange={(e) => {
+                  setLinkId(e.target.value);
+                  setShareStatus("idle");
+                }}
+                className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-blue-500"
+              >
+                {civicCases.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.id} — {c.title} ({c.assignedTo || c.assignedTeam || "Unassigned"})
+                  </option>
+                ))}
+                {cityState?.incidents?.map((inc) => (
+                  <option key={inc.id} value={inc.id}>
+                    {inc.id} — {inc.type} ({inc.assignedTeam || "Unassigned"})
+                  </option>
+                ))}
+                <option value={`PH-CAM-${Math.floor(1000 + Math.random() * 9000)}`}>
+                  Custom Session ({linkId.startsWith("PH-CAM") ? linkId : "New PH-CAM"})
+                </option>
+              </select>
             </div>
 
             {connectionStatus === "idle" ? (
@@ -410,6 +461,49 @@ export default function PhoneCameraLink({ cityState, onRefresh, language, office
                         {isCopied ? <CheckCircle className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                       </button>
                     </div>
+
+                    {!linkId.startsWith("PH-CAM-") && (
+                      <button
+                        type="button"
+                        disabled={shareStatus === "sharing"}
+                        onClick={async () => {
+                          setShareStatus("sharing");
+                          try {
+                            const token = localStorage.getItem("metropolis_auth_token");
+                            const res = await fetch(`/api/cases/${encodeURIComponent(linkId)}/comments`, {
+                              method: "POST",
+                              headers: {
+                                "Content-Type": "application/json",
+                                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                              },
+                              body: JSON.stringify({
+                                isInternal: true,
+                                text: `[LIVE_STREAM_QR:${linkId}] Admin shared live camera stream QR for Team Head.`,
+                              }),
+                            });
+                            if (res.ok) {
+                              setShareStatus("shared");
+                              addNodeLog(`QR stream link shared directly with Team Head for ${linkId}.`, "success");
+                              addAuditLog("ACTION", `Admin shared live stream QR for case ${linkId}`);
+                            } else {
+                              setShareStatus("error");
+                            }
+                          } catch {
+                            setShareStatus("error");
+                          }
+                        }}
+                        className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-mono font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5" />
+                        <span>
+                          {shareStatus === "sharing"
+                            ? "Sharing QR with Team Head..."
+                            : shareStatus === "shared"
+                            ? "QR Shared to Assigned Team Head ✓"
+                            : "Share QR with Assigned Field Ops"}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

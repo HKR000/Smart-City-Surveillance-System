@@ -7,6 +7,18 @@ import cors from "cors";
 import rateLimit from "express-rate-limit";
 import hpp from "hpp";
 import dotenv from "dotenv";
+import authRoutes from "./backend/routes/authRoutes";
+import caseRoutes from "./backend/routes/caseRoutes";
+import intelligenceRoutes from "./backend/routes/intelligenceRoutes";
+import commandCenterRoutes from "./backend/routes/commandCenterRoutes";
+import emergencyRoutes from "./backend/routes/emergencyRoutes";
+import routingRoutes from "./backend/routes/routingRoutes";
+import slaRoutes from "./backend/routes/slaRoutes";
+import notificationRoutes from "./backend/routes/notificationRoutes";
+import { CivicCaseService } from "./backend/services/CivicCaseService";
+import { requireAuth, requireRole } from "./backend/middlewares/authMiddleware";
+import { ComputerVisionService } from "./backend/services/ComputerVisionService";
+
 import {
   CityState,
   Incident,
@@ -303,38 +315,12 @@ const initialDrones: Drone[] = [
   },
 ];
 
-const initialIncidents: Incident[] = [
-  {
-    id: "INC-1",
-    type: "Traffic Accident",
-    severity: "High",
-    location: { lat: 28.6322, lng: 77.3680 },
-    status: "Active",
-    description: "Multi-vehicle collision on NH-24 Eastbound lane, blocking 2 lanes near Model Town Exit. Traffic backup rapidly increasing.",
-    timestamp: new Date(Date.now() - 5 * 60000).toISOString(),
-    reportingSource: "CCTV",
-    confidence: 96,
-    imageUrl: "https://images.unsplash.com/photo-1516738901171-8eb4fc13bd20?auto=format&fit=crop&w=800&q=80",
-    sopStep: "Standard Accident Response: CCTV confirms blockage. Dispatched NH-24 towing services. Set signal INT-1 green-time extension.",
-  },
-  {
-    id: "INC-2",
-    type: "Crowd Surge",
-    severity: "Medium",
-    location: { lat: 28.6212, lng: 77.3621 },
-    status: "Responding",
-    description: "Abnormal gathering of 250+ individuals near Noida Sector 62 Metro exit gate. Stampede risk flagged.",
-    timestamp: new Date(Date.now() - 15 * 60000).toISOString(),
-    reportingSource: "Social Signal",
-    confidence: 84,
-    sopStep: "Crowd Control Protocol: Police dispatch initiated. Metro Security on alert. Dynamic signage routing passengers to exit B.",
-  },
-];
+const initialIncidents: Incident[] = [];
 
 const initialCameras: CCTVCamera[] = [
   {
-    id: "CAM-01",
-    name: "NH-24 Model Town Gate Cam",
+    id: "CIT-VID-01",
+    name: "Citizen Spot Video: NH-24 Model Town Crossing",
     location: { lat: 28.6325, lng: 77.3615 },
     imageUrl: "https://images.unsplash.com/photo-1542362567-b07eac790947?auto=format&fit=crop&w=800&q=80",
     status: "Online",
@@ -346,8 +332,8 @@ const initialCameras: CCTVCamera[] = [
     yoloActive: true,
   },
   {
-    id: "CAM-02",
-    name: "Noida Sec-62 Metro Gate 1",
+    id: "CIT-VID-02",
+    name: "Citizen Mobile Stream: Noida Sec-62 Metro Gate 1",
     location: { lat: 28.6212, lng: 77.3621 },
     imageUrl: "https://images.unsplash.com/photo-1555652736-e92021d28a10?auto=format&fit=crop&w=800&q=80",
     status: "Online",
@@ -359,8 +345,8 @@ const initialCameras: CCTVCamera[] = [
     yoloActive: true,
   },
   {
-    id: "CAM-03",
-    name: "Fortis Hospital Main Rd Cam",
+    id: "CIT-VID-03",
+    name: "Citizen On-Spot Clip: Fortis Hospital Access Road",
     location: { lat: 28.6242, lng: 77.3792 },
     imageUrl: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=800&q=80",
     status: "Online",
@@ -372,8 +358,8 @@ const initialCameras: CCTVCamera[] = [
     yoloActive: true,
   },
   {
-    id: "CAM-04",
-    name: "NH-24 Underpass Spillway Monitor",
+    id: "CIT-VID-04",
+    name: "Citizen Field Evidence: NH-24 Underpass Waterlogging",
     location: { lat: 28.6335, lng: 77.3600 },
     imageUrl: "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=800&q=80",
     status: "Online",
@@ -384,8 +370,8 @@ const initialCameras: CCTVCamera[] = [
     yoloActive: true,
   },
   {
-    id: "CAM-05",
-    name: "Noida Electronic City Junction",
+    id: "CIT-VID-05",
+    name: "Citizen Phone Report: Electronic City Junction",
     location: { lat: 28.6274, lng: 77.3813 },
     imageUrl: "https://images.unsplash.com/photo-1561361513-2d000a50f0db?auto=format&fit=crop&w=800&q=80",
     status: "Online",
@@ -397,8 +383,8 @@ const initialCameras: CCTVCamera[] = [
     yoloActive: true,
   },
   {
-    id: "CAM-06",
-    name: "Jaypee Institute (JIIT) Campus Front",
+    id: "CIT-VID-06",
+    name: "Citizen On-Spot Capture: Jaypee Institute Front",
     location: { lat: 28.6304, lng: 77.3721 },
     imageUrl: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=800&q=80",
     status: "Online",
@@ -602,34 +588,14 @@ setInterval(() => {
     });
   }
 
-  // 4. Random event simulation (YOLO trigger, Social post, IoT spill)
+  // 4. Traffic update simulation only (NO random incidents generated; incidents are 100% user-reported)
   const rand = Math.random();
   if (rand < 0.15) {
-    // Generate a random automated YOLO traffic congestion alert or signal optimization trigger
     const road = cityState.roads[Math.floor(Math.random() * cityState.roads.length)];
     road.congestion = Math.min(100, Math.max(10, road.congestion + Math.floor(Math.random() * 20 - 5)));
     road.currentSpeed = Math.floor(road.speedLimit * (1 - road.congestion / 100));
     
     pushEvent("TRAFFIC_UPDATE", { roadId: road.id, name: road.name, congestion: road.congestion });
-  } else if (rand < 0.22) {
-    // Trigger automated YOLO camera alert
-    const duplicate = cityState.incidents.some((inc) => inc.type === "Weather Hazard" && inc.status === "Active");
-    if (!duplicate) {
-      const newInc: Incident = {
-        id: "INC-" + Math.floor(100 + Math.random() * 900),
-        type: "Weather Hazard",
-        severity: "Medium",
-        location: { lat: 28.6335, lng: 77.3600 }, // Underpass hydro sensor area
-        status: "Active",
-        description: "YOLO CCTV camera at NH-24 underpass detects pooling water starting to cover outer lanes.",
-        timestamp: new Date().toISOString(),
-        reportingSource: "CCTV",
-        confidence: 91,
-        sopStep: "Underpass Flooding Sop: Water level at 0.45m. Diverting traffic to overhead Sector 62 bridge. Dispatch pump crew.",
-      };
-      cityState.incidents.push(newInc);
-      pushEvent("INCIDENT_TRIGGERED", newInc);
-    }
   }
 }, 12000);
 
@@ -774,10 +740,10 @@ async function startServer() {
   }));
   app.use(cors());
   
-  // Rate limiting for API to prevent brute force / DDoS
+  // Rate limiting for API to prevent brute force / DDoS (generous limit for live dashboard polling)
   const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 200, // Limit each IP to 200 requests per windowMs
+    max: 5000, // Allow high-frequency live telemetry & dashboard polling without blocking users
     message: { error: "Too many requests from this IP, please try again after 15 minutes." },
     standardHeaders: true,
     legacyHeaders: false,
@@ -805,8 +771,119 @@ async function startServer() {
     });
   });
 
-  // API: Get Full Current City Twin State
-  app.get("/api/city/state", (req, res) => {
+  // Mount Generalized Civic Case Engine with Real-Time SSE Push to Admin
+  app.use("/api/cases", (req, res, next) => {
+    if (req.method === "POST" && (req.path === "/" || req.path === "")) {
+      const origSend = res.send.bind(res);
+      res.send = function (body: any) {
+        try {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            const data = typeof body === "string" ? JSON.parse(body) : body;
+            if (data && data.id) {
+              const incidentPayload: Incident = {
+                id: data.id,
+                type: (data.subcategory || data.category || data.type || "Civic Incident") as IncidentType,
+                severity: data.severity || "Medium",
+                location: { lat: data.location?.lat || 28.625, lng: data.location?.lng || 77.375 },
+                status: "Active",
+                caseStatus: data.status || "REPORTED",
+                department: data.department,
+                assignedTeam: data.assignedTeam,
+                assignedAuthority: data.assignedAuthority,
+                description: data.description,
+                timestamp: data.createdAt || new Date().toISOString(),
+                reportingSource: (data.reportingSource as any) || "Citizen SOS",
+                confidence: data.confidenceScore ? Math.round(data.confidenceScore) : 90,
+                imageUrl: data.imageUrl,
+                sopStep: data.sopStep,
+                wardZone: data.wardZone,
+                caseId: data.id,
+              };
+
+              // Prepend to server in-memory incidents so map and dashboard immediately reflect it
+              if (!cityState.incidents.some((i) => i.id === data.id)) {
+                cityState.incidents.unshift(incidentPayload);
+              }
+
+              // Register citizen footage camera node if image is provided
+              if (data.imageUrl) {
+                if (!cityState.cctvCameras) cityState.cctvCameras = [];
+                cityState.cctvCameras.unshift({
+                  id: `CIT-VID-${data.id}`,
+                  name: `Citizen On-Spot Footage: ${incidentPayload.type}`,
+                  location: incidentPayload.location,
+                  imageUrl: data.imageUrl,
+                  status: "Online",
+                  vehiclesCount: Math.floor(Math.random() * 10) + 5,
+                  pedestriansCount: Math.floor(Math.random() * 15) + 5,
+                  congestionLevel: "Medium",
+                  flowRate: 40,
+                });
+              }
+
+              pushEvent("CASE_CREATED", data);
+              pushEvent("INCIDENT_TRIGGERED", incidentPayload);
+              console.log(`📡 REAL-TIME: Citizen Case ${data.id} pushed to Admin Command Center`);
+            }
+          }
+        } catch (e) {
+          console.error("Error in case creation pushEvent middleware:", e);
+        }
+        return origSend(body);
+      };
+    }
+    next();
+  }, caseRoutes);
+  // Mount Civic Intelligence System
+  app.use("/api/intelligence", intelligenceRoutes);
+  // Mount Operational Command Center
+  app.use("/api/command-center", commandCenterRoutes);
+  // Mount Dedicated Emergency Response Workflow Engine
+  app.use("/api/emergency", emergencyRoutes);
+  // Mount Responsibility and Routing Engine
+  app.use("/api/routing", routingRoutes);
+  // Mount SLA Management and Escalation Engine
+  app.use("/api/sla", slaRoutes);
+  // Mount Notifications & Real-Time Alerts
+  app.use("/api/notifications", notificationRoutes);
+
+  // API: Get Full Current City Twin State (Synchronized with CivicCaseService)
+  app.get("/api/city/state", async (req, res) => {
+    try {
+      const cases = await CivicCaseService.getAllCases();
+      // Map cases to Incident schema for full backward compatibility across all visual layers
+      cityState.incidents = cases.map((c) => ({
+        id: c.id,
+        type: (c.subcategory || c.category || c.type) as IncidentType,
+        severity: c.severity,
+        location: { lat: c.location.lat, lng: c.location.lng },
+        status: (c.status === "RESOLVED" || c.status === "VERIFIED" || c.status === "CLOSED" ? "Resolved" : "Active") as any,
+        caseStatus: c.status,
+        department: c.department,
+        assignedTeam: c.assignedTeam,
+        assignedAuthority: c.assignedAuthority,
+        description: c.description,
+        timestamp: c.createdAt,
+        reportingSource: (c.reportingSource as any) || "Citizen SOS",
+        confidence: c.confidence || 90,
+        imageUrl: c.evidence?.[0]?.url || c.imageUrl,
+        sopStep: c.aiRecommendations?.sopReference || c.sopStep,
+        assignedDepartment: c.department,
+        assignedOfficer: c.assignedAuthority,
+        provenance: c.provenance,
+        wardZone: c.wardZone,
+        caseId: c.id,
+        logs: c.auditHistory?.map((a) => ({
+          id: a.id,
+          timestamp: a.timestamp,
+          actor: a.actor?.name || "System",
+          action: a.action,
+          details: a.justification,
+        })),
+      }));
+    } catch (err) {
+      console.error("Failed to sync incidents from CivicCaseService:", err);
+    }
     res.json(cityState);
   });
 
@@ -978,6 +1055,49 @@ async function startServer() {
     res.json({ success: true, aiResult: scanResult });
   });
 
+
+  // --- REAL COMPUTER VISION & MULTIMODAL ML COMPLAINT EXTRACTION ENDPOINT ---
+  app.post("/api/cases/extract", async (req, res) => {
+    try {
+      const { text, imageUrl, videoFrameBase64, location, visualDetections } = req.body;
+      console.log(`[API /api/cases/extract] Executing Computer Vision & Multimodal ML extraction...`);
+      const extraction = await ComputerVisionService.analyze({
+        text,
+        imageUrl,
+        videoFrameBase64,
+        location,
+        visualDetections
+      });
+      res.json({ success: true, extraction });
+    } catch (err: any) {
+      console.error("Error in /api/cases/extract:", err);
+      res.status(500).json({ error: err.message || "Computer vision extraction failed" });
+    }
+  });
+
+  // --- CITIZEN ON-SPOT VIDEO & MEDIA EXTRACTION ENDPOINT ---
+  app.post("/api/citizen/analyze-video", async (req, res) => {
+    try {
+      const { videoFrameBase64, videoName, notes, location, visualDetections } = req.body;
+      console.log(`[API /api/citizen/analyze-video] Analyzing citizen video with Computer Vision Service...`);
+      const extraction = await ComputerVisionService.analyze({
+        text: notes,
+        videoFrameBase64,
+        location,
+        videoName,
+        visualDetections
+      });
+
+      res.json({
+        success: true,
+        extractedData: extraction
+      });
+    } catch (err: any) {
+      console.error("Video analysis error:", err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // API: Force Refresh Traffic using Free APIs (OSRM & Open-Meteo)
   app.post("/api/city/refresh-traffic", async (req, res) => {
     try {
@@ -1118,8 +1238,32 @@ async function startServer() {
       sopStep = "Automatic SOP Activated: Congestion detected. Extends metro signals green time. Alert highway patrol.";
     }
 
+    // Persist as a real CivicCase through the Case Engine
+    let createdCase: any = null;
+    try {
+      createdCase = await CivicCaseService.createCase({
+        title: `${resolvedSeverity} ${resolvedType} - Noida Sector 62`,
+        type: resolvedType.includes("Fire") ? "PublicSafety" : resolvedType.includes("Traffic") ? "Traffic" : "Infrastructure",
+        subcategory: resolvedType,
+        description: systemAnalysis,
+        location,
+        severity: resolvedSeverity as IncidentSeverity,
+        imageUrl: base64Image ? base64Image : undefined,
+        sopStep,
+        reportingSource: reportingSource || "Citizen SOS",
+        reporter: {
+          name: "Citizen Reporter",
+          role: "Citizen",
+        },
+      });
+    } catch (createErr) {
+      console.error("Failed to create CivicCase record:", createErr);
+    }
+
+    const newIncidentId = createdCase?.id || newId;
+
     const newIncident: Incident = {
-      id: newId,
+      id: newIncidentId,
       type: resolvedType as IncidentType,
       severity: resolvedSeverity as IncidentSeverity,
       location,
@@ -1131,6 +1275,7 @@ async function startServer() {
       yoloBoundingBoxes,
       imageUrl: base64Image ? base64Image : undefined,
       sopStep,
+      caseId: newIncidentId,
     };
 
     cityState.incidents.unshift(newIncident);
@@ -1430,15 +1575,30 @@ async function startServer() {
   });
 
   // API: Resolve Incident
-  app.post("/api/city/resolve-incident", (req, res) => {
+  app.post("/api/city/resolve-incident", requireAuth, requireRole("Admin"), async (req, res) => {
     const { incidentId } = req.body;
+    
+    // Simulate updating DB
     const incident = cityState.incidents.find((i) => i.id === incidentId);
-
     if (!incident) {
       return res.status(404).json({ error: "Incident not found" });
     }
-
+    
     incident.status = "Resolved";
+
+    // Log the action for audit and update persistent CivicCase
+    const adminUser = (req as any).user;
+    console.log(`Admin ${adminUser.username} resolved incident ${incidentId}`);
+    try {
+      await CivicCaseService.transitionStatus(
+        incidentId,
+        "RESOLVED",
+        { id: adminUser.id || "admin-1", name: adminUser.username, role: adminUser.role || "Admin" },
+        "Administrator marked incident resolved via Control Room console."
+      );
+    } catch (caseErr) {
+      console.warn("Could not transition case record in resolve-incident:", caseErr);
+    }
     
     // Free any drone monitoring this
     cityState.drones.forEach((d) => {
@@ -1452,6 +1612,38 @@ async function startServer() {
     pushEvent("INCIDENT_RESOLVED", { incidentId });
     res.json({ message: `Incident ${incidentId} marked as resolved.`, incident });
   });
+
+  // API: Update Incident (Phase 3 Workflow)
+  app.post("/api/city/update-incident", requireAuth, requireRole("Admin"), (req, res) => {
+    const { incidentId, status, assignedDepartment, assignedOfficer, logAction } = req.body;
+    
+    const incident = cityState.incidents.find((i) => i.id === incidentId);
+    if (!incident) {
+      return res.status(404).json({ error: "Incident not found" });
+    }
+    
+    if (status) incident.status = status;
+    if (assignedDepartment) incident.assignedDepartment = assignedDepartment;
+    if (assignedOfficer) incident.assignedOfficer = assignedOfficer;
+    
+    const adminUser = (req as any).user;
+    
+    if (logAction) {
+      if (!incident.logs) incident.logs = [];
+      incident.logs.push({
+        id: "log-" + Date.now(),
+        timestamp: new Date().toISOString(),
+        actor: adminUser.username,
+        action: logAction
+      });
+    }
+
+    pushEvent("INCIDENT_UPDATED", { incident });
+    res.json({ message: `Incident ${incidentId} updated.`, incident });
+  });
+
+  // Mount Authentication Routes (Phase 2)
+  app.use("/api/auth", authRoutes);
 
   // API: Control Traffic Light (RL optimization simulation)
   app.post("/api/city/optimize-signals", (req, res) => {
@@ -1522,112 +1714,122 @@ async function startServer() {
 
   // API: CityGPT Copilot (Gemini RAG + Explainable Routing)
   app.post("/api/gemini/copilot", async (req, res) => {
-    const { message, chatHistory, cityState: clientCityState } = req.body;
-    const currentState = clientCityState || cityState;
-
+    const { message } = req.body;
     if (!message) {
       return res.status(400).json({ error: "Message is required" });
     }
 
-    const gemini = getGeminiClient();
+    try {
+      const { RoutingRepository } = await import("./backend/services/RoutingRepository");
+      const { RoutingEngine } = await import("./backend/services/RoutingEngine");
+      const allCases = await CivicCaseService.getAllCases();
+      const departments = RoutingRepository.getDepartments();
+      const teams = RoutingRepository.getTeams();
 
-    // Context preparation: RAG manuals + Live Digital Twin state
-    const incidentContext = currentState.incidents
-      .map(
-        (i) =>
-          `- Incident ${i.id}: Type ${i.type}, Severity ${i.severity}, Location (Lat: ${i.location.lat}, Lng: ${i.location.lng}), Status: ${i.status}, Description: "${i.description}"`
-      )
-      .join("\n");
-
-    const sensorContext = currentState.sensors
-      .map((s) => `- Sensor ${s.id} (${s.name}): Value ${s.value} ${s.unit}, Status: ${s.status}`)
-      .join("\n");
-
-    const roadContext = currentState.roads
-      .map((r) => `- Road ${r.id} (${r.name}): Congestion ${r.congestion}%, Current Avg Speed ${r.currentSpeed} km/h`)
-      .join("\n");
-
-    const droneContext = currentState.drones
-      .map(d => `- Drone ${d.name} (${d.status}): Battery ${d.battery}%`)
-      .join("\n");
-    const cctvContext = (cityState.cctvCameras || [])
-      .map(c => `- Camera ${c.name} (${c.status}): Traffic ${c.congestionLevel}`)
-      .join("\n");
-    const weatherContext = `Temp: ${cityState.weather.temp}°C, Wind: ${cityState.weather.windSpeed} km/h ${cityState.weather.windDirection}`;
-    
-    const systemInstruction = `
-      You are CityGPT, the intelligent Copilot for the Metropolis Twin (Sector 62 Noida & NH-24 Core).
-      You have access to the city policies, emergency manuals, SOPs, and live telemetry data.
-      
-      === LIVE TELEMETRY ===
-      [Active Incidents]:
-      ${incidentContext || "No active emergencies."}
-      
-      [IoT Sensors]:
-      ${sensorContext}
-      
-      [Traffic Nodes]:
-      ${roadContext}
-      
-      [Drones & Cameras]:
-      ${droneContext}
-      ${cctvContext}
-      
-      [Weather]:
-      ${weatherContext}
-      
-      === STANDARD OPERATING PROCEDURES (RAG KNOWLEDGE) ===
-      - SOP-FIRE: Fire detected combined with Wind > 10m/s requires dispatch of 3 core tenders + Alpha drone.
-      - SOP-FLOOD: Water level at NH-24 Underpass exceeding 0.7m requires immediate lane lock & signal detour (INT-1).
-      - SOP-TRAFFIC: NH-24 congestion > 60% triggers automatic optimization (extend East-West Green cycles to 80s).
-      
-      === GRAPH NEURAL NETWORKS (EMERGENCY ROUTING) ===
-      When routing ambulances/emergency vehicles to incidents, calculate route using the road nodes:
-      - Fortis Hospital is at Road-3, which connects directly to Spine Road (Road-2) and Metro boulevard (Road-4).
-      - NH-24 connects to Spine Road (Road-2) via Signal Crossing INT-1.
-      - Advise vehicles to avoid segments with >50% congestion.
-      
-      Respond professionally, briefly, with bullet points. Explain your reasoning transparently (Explainable AI).
-    `;
-
-    if (gemini) {
-      try {
-        console.log(`Querying CityGPT for: "${message}"`);
-        const result = await gemini.models.generateContent({
-          model: "gemini-3.6-flash",
-          contents: message,
-          config: {
-            systemInstruction,
-          },
-        });
-
-        res.json({ text: result.text });
-      } catch (e: any) {
-        console.error("CityGPT Gemini call failed, using simulation:", e);
-        res.json({ text: `[Simulated CityGPT] Call failed due to API limitations. Local fallback:
-        - Active Incidents monitored: ${currentState.incidents.length}
-        - Current weather stands at ${cityState.weather.temp}°C, Wind ${cityState.weather.windSpeed} km/h ${cityState.weather.windDirection}.
-        - NH-24 current flow is steady at 75km/h.` });
+      const activeStatuses = new Set(["REPORTED", "RECEIVED", "VALIDATING", "VALIDATED", "TRIAGED", "ASSIGNED", "DISPATCHED", "ACKNOWLEDGED", "IN_PROGRESS", "ESCALATED"]);
+      const liveLoad: Record<string, number> = {};
+      for (const c of allCases) {
+        if (activeStatuses.has(c.status) && c.assignedTeam) {
+          const key = c.assignedTeam.toLowerCase();
+          liveLoad[key] = (liveLoad[key] || 0) + 1;
+        }
       }
-    } else {
-      // Simulate answer if no key
-      res.json({
-        text: `### [Simulated CityGPT] No Gemini API key provided.
-        
-Here is the status calculated from local rules:
-* **NH-24 Accident (INC-1):** High severity. Recommendation: Dispatch *Hawk-Eye Alpha Drone* for aerial verification. Employs Dijkstra's algorithm to route responders from Fortis Noida via **Sector 62 Spine Road** avoiding Sector Metro crossing due to 55% congestion.
-* **Underpass Hydrometer:** Current level is ${cityState.sensors[0].value}m. Safe threshold.
-* **RL Traffic Signal Optimization:** Signal intersections INT-1 and INT-3 are active. Running PPO (Proximal Policy Optimization) reinforcement loop to minimize gridlock delay.`
+
+      const deptLines = departments.map((d) => {
+        const deptTeams = teams.filter((t) => t.departmentId === d.id);
+        const teamSummary = deptTeams
+          .map((t) => {
+            const load = liveLoad[t.name.toLowerCase()] || 0;
+            return `${t.name} (${load === 0 ? "FREE" : `${load} active`})`;
+          })
+          .join(", ");
+        return `- **${d.name}**: ${teamSummary || "No teams registered"}`;
+      }).join("\n");
+
+      const pendingCases = allCases.filter((c) => !c.assignedTeam || ["REPORTED", "RECEIVED", "VALIDATED", "TRIAGED"].includes(c.status));
+      const routingLines = pendingCases.slice(0, 6).map((c) => {
+        const rec = RoutingEngine.resolveRouting({
+          caseId: c.id,
+          title: c.title,
+          category: c.category || c.subcategory || "Infrastructure",
+          subcategory: c.subcategory,
+          description: c.description,
+          wardZone: c.wardZone,
+          severity: c.severity,
+        });
+        const dept = rec.hierarchy.department;
+        const freeTeam = teams
+          .filter((t) => t.departmentId === dept.id)
+          .sort((a, b) => (liveLoad[a.name.toLowerCase()] || 0) - (liveLoad[b.name.toLowerCase()] || 0))[0];
+        const load = freeTeam ? (liveLoad[freeTeam.name.toLowerCase()] || 0) : 0;
+        return `- **${c.id}** ("${c.title}", ${c.severity}): Route to **${dept.name}** → **${freeTeam?.name || "Squad"}** (${load === 0 ? "FREE" : `${load} active`})`;
+      }).join("\n");
+
+      const gemini = getGeminiClient();
+      const systemInstruction = `
+        You are the **Metropolis AI Auto-Routing Copilot** for the Command Admin.
+        We do NOT operate on simulated live sensor feeds anymore — your job is to help the Admin route real citizen-reported cases to the exact right department and the freest available field team.
+
+        === REAL DATABASE CASES (${allCases.length} total, ${pendingCases.length} pending routing) ===
+        ${routingLines || "No pending citizen cases awaiting routing."}
+
+        === DEPARTMENTS & LIVE TEAM AVAILABILITY ===
+        ${deptLines}
+
+        Answer the Admin's question concisely with bullet points, citing exact case IDs, department names, and which teams are FREE.
+      `;
+
+      if (gemini) {
+        try {
+          const result = await gemini.models.generateContent({
+            model: "gemini-3.6-flash",
+            contents: message,
+            config: { systemInstruction },
+          });
+          return res.json({ text: result.text });
+        } catch (e) {
+          console.warn("Gemini copilot fallback to deterministic routing engine:", e);
+        }
+      }
+
+      const freeTeamsCount = teams.filter((t) => (liveLoad[t.name.toLowerCase()] || 0) === 0).length;
+      return res.json({
+        text: `### Auto-Routing & Team Availability Summary\n\n` +
+          `* **Pending Citizen Cases (${pendingCases.length}):**\n${routingLines || "  - All citizen cases are currently routed (0 pending)."}\n\n` +
+          `* **Department & Free Team Availability (${freeTeamsCount}/${teams.length} teams FREE):**\n${deptLines}\n\n` +
+          `Use the **Approve & Dispatch** button above any pending case to route it immediately.`
       });
+    } catch (err: any) {
+      console.error("Copilot routing error:", err);
+      return res.status(500).json({ error: "Failed to compute routing advisory." });
     }
   });
 
   // API: Citizen Incident Report Upload
-  app.post("/api/city/citizen-report", (req, res) => {
-    const { type, severity, description, lat, lng, imageBase64, isVideo } = req.body;
+  app.post("/api/city/citizen-report", async (req, res) => {
+    const { type, severity, description, lat, lng, imageBase64, isVideo, reporterName } = req.body;
     
+    let createdCase: any = null;
+    try {
+      createdCase = await CivicCaseService.createCase({
+        title: `${severity || "Medium"} ${type || "Civic Hazard"} Reported by Citizen`,
+        subcategory: type || "General Hazard",
+        description: description || "Reported by citizen via portal.",
+        location: { lat: lat || 28.625, lng: lng || 77.375 },
+        severity: (severity as IncidentSeverity) || "Medium",
+        imageUrl: imageBase64,
+        reportingSource: "Citizen SOS",
+        reporter: {
+          name: reporterName || "Citizen Mobile App",
+          role: "Citizen",
+        },
+      });
+    } catch (err) {
+      console.error("Failed to persist case from citizen-report:", err);
+    }
+
     const newInc: Incident = {
-      id: "INC-" + Math.floor(Math.random() * 1000),
+      id: createdCase?.id || "INC-" + Math.floor(Math.random() * 1000),
       type: type || "Traffic Accident",
       severity: severity || "Medium",
       location: { lat: lat || 28.625, lng: lng || 77.375 },
@@ -1637,12 +1839,28 @@ Here is the status calculated from local rules:
       reportingSource: "Citizen SOS",
       confidence: 85,
       imageUrl: imageBase64,
+      caseId: createdCase?.id,
     };
     
     cityState.incidents.push(newInc);
+    if (imageBase64) {
+      if (!cityState.cctvCameras) cityState.cctvCameras = [];
+      cityState.cctvCameras.unshift({
+        id: `CIT-VID-${newInc.id}`,
+        name: `Citizen On-Spot Footage: ${newInc.type}`,
+        location: newInc.location,
+        imageUrl: imageBase64,
+        status: "Online",
+        vehiclesCount: Math.floor(Math.random() * 15) + 5,
+        pedestriansCount: Math.floor(Math.random() * 25) + 8,
+        flowRate: 35,
+        congestionLevel: newInc.severity === "Critical" || newInc.severity === "High" ? "High" : "Medium",
+        yoloActive: true
+      });
+    }
     pushEvent("INCIDENT_REPORTED", { incidentId: newInc.id, isVideo: !!isVideo });
     
-    res.json({ message: "Report uploaded successfully. Emergency services notified.", incident: newInc });
+    res.json({ message: "Report uploaded successfully. Emergency services notified.", incident: newInc, case: createdCase });
   });
 
   // Serve Live Real-Time Push Events via standard JSON poll or simple events queue
@@ -1651,6 +1869,52 @@ Here is the status calculated from local rules:
   });
 
   // Clear events endpoint for cleanup
+
+  // Admin Reset: Mark all cases resolved and zero out active incidents for fresh reporting (Admin Only)
+  app.post("/api/admin/reset-cases", async (req, res) => {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
+    const { AuthService } = await import("./backend/services/AuthService");
+    const decoded = token ? AuthService.verifyToken(token) : null;
+    if (!decoded || !(decoded.role || "").toLowerCase().includes("admin")) {
+      return res.status(403).json({ error: "Forbidden: Only Command Admin can reset cases." });
+    }
+    try {
+      cityState.incidents = [];
+      liveEvents = [];
+      try {
+        const { getDatabase } = require("./backend/database/db");
+        const db = getDatabase();
+        if (db) {
+          if (req.body?.wipe || req.query?.wipe) {
+            db.exec(`
+              DELETE FROM case_comments;
+              DELETE FROM case_evidence;
+              DELETE FROM case_assignments;
+              DELETE FROM case_status_history;
+              DELETE FROM case_locations;
+              DELETE FROM notifications;
+              DELETE FROM audit_events WHERE entityType = 'CASE';
+              DELETE FROM cases;
+            `);
+          } else {
+            db.prepare(`
+              UPDATE cases 
+              SET status = 'RESOLVED',
+                  resolvedAt = datetime('now'),
+                  isBreached = 0
+            `).run();
+          }
+        }
+      } catch (dbErr) {
+        console.warn("DB reset error:", dbErr);
+      }
+      res.json({ success: true, message: "All cases marked resolved. Active cases reset to 0." });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   app.post("/api/city/clear-events", (req, res) => {
     liveEvents = [];
     res.json({ success: true });

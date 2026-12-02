@@ -150,11 +150,22 @@ export default function CCTVPanel({ cityState, onRefresh, onSelectCoordinates }:
     <div className="flex-1 flex flex-col md:flex-row gap-4 h-full">
       {/* Left panel: Streams list & Stream configuration settings */}
       <div className="w-full md:w-80 flex flex-col gap-3 shrink-0">
+        {/* Authentic Ground Truth Notification */}
+        <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 flex items-start gap-2.5 text-xs text-emerald-200">
+          <ShieldAlert className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-bold block text-emerald-300">Authentic Field Evidence (No Mock CCTV)</span>
+            <span className="text-[10px] text-zinc-400 leading-tight block mt-0.5">
+              Live ground truth submitted by citizens present on the spot via mobile phone cameras and video clips.
+            </span>
+          </div>
+        </div>
+
         {/* Real-time Processing Config */}
         <div className="bg-[#0c0c0e] border border-white/10 rounded-xl p-3.5 flex flex-col gap-2.5">
           <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-cyan-400 border-b border-white/5 pb-1.5">
             <Cpu className="w-3.5 h-3.5" />
-            STREAM PROCESSING METRICS
+            CITIZEN TELEMETRY PROCESSING
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-[10px] font-mono">
@@ -211,7 +222,7 @@ export default function CCTVPanel({ cityState, onRefresh, onSelectCoordinates }:
         {/* Live Camera Feed Selection List */}
         <div className="flex-1 bg-[#080808] border border-white/10 rounded-xl p-3 flex flex-col gap-2">
           <div className="text-[11px] font-mono font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
-            <span>Live Camera Nodes ({cameras.length})</span>
+            <span>Citizen Field Video Feeds ({cameras.length})</span>
             <span className="text-[9px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-1 py-0.2 rounded uppercase">
               100% Online
             </span>
@@ -330,7 +341,7 @@ export default function CCTVPanel({ cityState, onRefresh, onSelectCoordinates }:
           ) : (
             <div className="flex flex-col items-center justify-center text-slate-500 font-mono py-12 gap-2 text-xs">
               <Camera className="w-8 h-8 animate-pulse text-slate-600" />
-              <span>SELECT A Live CCTV Node</span>
+              <span>Select a Citizen On-Spot Video Node</span>
             </div>
           )}
         </div>

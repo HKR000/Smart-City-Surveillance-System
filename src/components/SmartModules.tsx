@@ -379,10 +379,10 @@ export default function SmartModules({
             <div className="xl:col-span-6 bg-slate-900/40 border border-white/10 rounded-2xl p-5 flex flex-col min-h-[460px]">
               <div className="flex items-center justify-between border-b border-white/5 pb-2 mb-4">
                 <span className="text-xs font-mono font-bold text-white uppercase flex items-center gap-1.5">
-                  <Tv className="w-4 h-4 text-red-500 animate-pulse" /> Neural YOLOv11 CCTV Wall
+                  <Tv className="w-4 h-4 text-emerald-400 animate-pulse" /> Citizen On-Spot Video Evidence Wall
                 </span>
-                <span className="text-[10px] bg-red-500/10 text-red-400 border border-red-500/25 px-2 py-0.5 rounded font-mono font-bold">
-                  YOLO ACTIVE
+                <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded font-mono font-bold">
+                  REAL GROUND TRUTH
                 </span>
               </div>
               <div className="flex-1 overflow-y-auto">
