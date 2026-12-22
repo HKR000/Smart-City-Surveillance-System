@@ -2,7 +2,7 @@
 
 An AI-powered Smart City Digital Twin and multi-agency civic case operating platform for real-time municipal monitoring, independent visual incident detection, automated Team Head routing, live field-stream verification, and public transparency (configured for Noida Sector-62).
 
-## 🌟 Key Features
+## Key Features
 
 ### 1. Three-Portal Role-Based Governance & Secrecy
 * **Citizen Portal (`CITIZEN PORTAL`):**
@@ -35,7 +35,7 @@ An AI-powered Smart City Digital Twin and multi-agency civic case operating plat
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 * **Frontend:** React 19 (`^19.0.1`), TypeScript (`~5.8.2`), Vite 6 (`^6.2.3`), Zustand (`^5.0.15`), React ErrorBoundary
 * **Styling & UI:** Tailwind CSS v4 (`@tailwindcss/vite`), Motion (`^12.23.24`), Lucide React (`^0.546.0`)
@@ -47,7 +47,7 @@ An AI-powered Smart City Digital Twin and multi-agency civic case operating plat
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 * Node.js (v20+)
@@ -81,7 +81,7 @@ npm run start
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```text
 Smart-City-Surveillance-System-1/
@@ -110,7 +110,7 @@ Smart-City-Surveillance-System-1/
 └── package.json                  # dev, build, start, lint, test, report:pdf, report:doc
 ```
 
-### 🧪 Running Tests & Generating Reports
+### Running Tests & Generating Reports
 
 ```bash
 # Type-check project
@@ -124,7 +124,7 @@ npm run report:pdf
 npm run report:doc
 ```
 
-## 🔒 Security & Portal Access
+## Security & Portal Access
 
 * **Portal-Scoped Authentication:** Users can only sign in through their designated portal (`Citizen`, `Command Admin`, or `Field Ops Team Head`); cross-portal logins are rejected by `AuthService`.
 * **Strict Data Scoping:**

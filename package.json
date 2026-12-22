@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "smart-city-surveillance-system",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -12,8 +12,7 @@
     "test": "tsx tests/run_image_test_cases.ts",
     "test:cases": "tsx tests/run_image_test_cases.ts",
     "report:pdf": "python tests/generate_test_cases_pdf.py",
-    "report:doc": "python tests/generate_doc.py",
-    "postinstall": "prisma skills sync || exit 0"
+    "report:doc": "python tests/generate_doc.py"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
